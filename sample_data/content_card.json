@@ -1,0 +1,11 @@
+{
+  "id": "card-001",
+  "title": "The River Valley Observatories of Kalinga",
+  "status": "approved",
+  "source_text": "In 1740, scholars along the eastern coast established a brass meridian dial to track monsoon winds. By 1785, sailors used its shadow tables to time coastal voyages. The dial was restored in 1820 by local artisans.",
+  "facts": [
+    { "claim": "Brass meridian dial established in 1740", "year": 1740 },
+    { "claim": "Shadow tables used for coastal voyages by 1785", "year": 1785 },
+    { "claim": "Restored by local artisans in 1820", "year": 1820 }
+  ]
+}
