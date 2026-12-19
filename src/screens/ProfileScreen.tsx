@@ -7,6 +7,7 @@ import { getAvatar, avatars, avatarCategories, type AvatarCategory } from '@/lib
 import { getLevelInfo } from '@/lib/avatarStyles';
 import AvatarInventory from '@/components/AvatarInventory';
 import LearningCarousel from '@/components/LearningCarousel';
+import R4SecurityPanel from '@/components/R4SecurityPanel';
 import type { ThemeName } from '@/lib/supabase';
 import type { Page } from '@/App';
 import { Palette, Sparkles, MessageCircle, Flame, Calendar, Check, Trophy, Globe, Star, FlaskConical, BarChart3 } from 'lucide-react';
@@ -282,6 +283,9 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
           {t('updateWithMitra')}
         </button>
       </div>
+
+      {/* R4 Security panel */}
+      <R4SecurityPanel onOpenAdmin={() => onNavigate('r3-gain')} />
 
       {/* R2 Fact-Check Lab */}
       <button
