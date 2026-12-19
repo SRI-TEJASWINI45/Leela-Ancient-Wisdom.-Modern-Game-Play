@@ -1,5 +1,6 @@
 import { useState, useEffect, Suspense, lazy } from 'react';
 import { loadContentCards, type ContentCard } from '@/engine/contentCards';
+import { loadTeacherCards, teacherCardToContentCard } from '@/engine/r3ContentAdmin';
 import { loadR1Progress, recordR1Round, type R1GameState } from '@/engine/r1Progress';
 import { useAuth } from '@/context/AuthContext';
 import { ArrowLeft, Zap, Grid3X3, Clock, ListOrdered, RefreshCw, BarChart3, ShieldAlert } from 'lucide-react';
@@ -38,7 +39,16 @@ export default function R1Hub({ onBack, onNavigate }: R1HubProps) {
 
   useEffect(() => {
     let live = true;
-    loadContentCards().then((c) => { if (live) setCards(c); });
+    Promise.all([loadContentCards(), loadTeacherCards()]).then(([base, teacher]) => {
+      if (!live) return;
+      // Approval gate: approved teacher cards join the playable list; pending
+      // ones appear too (with the Pending Approval badge + locked games) so the
+      // gate is visible, but can never be played.
+      const teacherCards = teacher
+        .filter((c) => c.status !== 'rejected')
+        .map(teacherCardToContentCard);
+      setCards([...base, ...teacherCards]);
+    });
     loadR1Progress(userId).then((p) => { if (live) setProgress(p); });
     return () => { live = false; };
   }, [userId]);
