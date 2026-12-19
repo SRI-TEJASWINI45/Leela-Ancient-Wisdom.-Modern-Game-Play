@@ -10,6 +10,7 @@ import {
   loadAuditLog, type TeacherCard, type TeacherCardStatus, type AuditEntry,
 } from '@/engine/r3ContentAdmin';
 import { demoLogin, getLocalSession, isTeacher, requireRole, type Role } from '@/security/rbac';
+import { recordAudit, AUDIT_ACTIONS } from '@/security/auditLog';
 import {
   guardedSubmitTeacherCard, guardedSetTeacherCardStatus, guardedLoadAuditLog,
 } from '@/security/actionGuards';
@@ -135,7 +136,7 @@ function TestRunner({
 
 // ---------- Tab (a): Pre/Post & Gain ----------
 
-function GainTab({ cards, attempts, gains, cohort, onSeed, seeding, onAttemptSaved }: {
+function GainTab({ cards, attempts, gains, cohort, onSeed, seeding, onAttemptSaved, role, actor }: {
   cards: ContentCard[];
   attempts: AssessmentAttempt[];
   gains: LearningGain[];
@@ -143,6 +144,8 @@ function GainTab({ cards, attempts, gains, cohort, onSeed, seeding, onAttemptSav
   onSeed: () => void;
   seeding: boolean;
   onAttemptSaved: () => void;
+  role: Role;
+  actor: string;
 }) {
   const { profile } = useAuth();
   const [runner, setRunner] = useState<RunnerSpec | null>(null);
@@ -382,14 +385,20 @@ function GainTab({ cards, attempts, gains, cohort, onSeed, seeding, onAttemptSav
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">Raw Scores & Gains</p>
           <div className="flex gap-1.5">
             <button
-              onClick={() => downloadFile(buildScoresCsv(gains), 'learning-gain-raw-scores.csv', 'text/csv;charset=utf-8')}
+              onClick={() => {
+                downloadFile(buildScoresCsv(gains), 'learning-gain-raw-scores.csv', 'text/csv;charset=utf-8');
+                void recordAudit({ user: actor, role, action: AUDIT_ACTIONS.scoreExport, target: 'CSV', detail: `${gains.length} learners` });
+              }}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium"
               style={{ background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
             >
               <Download size={11} /> CSV
             </button>
             <button
-              onClick={() => downloadFile(buildScoresJson(gains), 'learning-gain-raw-scores.json', 'application/json')}
+              onClick={() => {
+                downloadFile(buildScoresJson(gains), 'learning-gain-raw-scores.json', 'application/json');
+                void recordAudit({ user: actor, role, action: AUDIT_ACTIONS.scoreExport, target: 'JSON', detail: `${gains.length} learners` });
+              }}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium"
               style={{ background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
             >
@@ -543,6 +552,13 @@ function QueueTab({ cards, role, actor, onSelectRole, onRefresh }: {
       })
       .filter((f) => f.claim);
     await submitTeacherCard({ title, topic, sourceText: source, facts, submittedBy: 'Teacher (HWA26-5K4U)' });
+    await recordAudit({
+      user: actor,
+      role,
+      action: AUDIT_ACTIONS.cardUpload,
+      target: title.trim(),
+      detail: `${facts.length} facts`,
+    });
     setTitle(''); setTopic(''); setSource(''); setClaims('');
     setBusy(false);
     onRefresh();
@@ -774,11 +790,11 @@ function AuditTab({ role }: { role: Role }) {
                 {e.action.replace(/_/g, ' ')}
               </p>
               <p className="text-[10px] text-muted flex-shrink-0">
-                {new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                {new Date(e.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
             <p className="text-[10px] text-muted">
-              {e.actor} · target {e.target}{e.detail ? ` · ${e.detail}` : ''}
+              {e.user}{e.role ? ` (${e.role})` : ''} · target {e.target}{e.detail ? ` · ${e.detail}` : ''}
             </p>
           </div>
         ))}
@@ -802,7 +818,15 @@ export default function R3AdminScreen({ onBack }: R3AdminScreenProps) {
   const loaded = useRef(false);
 
   const handleDemoLogin = (r: Role) => {
-    setSession(demoLogin(actor, r));
+    const next = demoLogin(actor, r);
+    setSession(next);
+    void recordAudit({
+      user: next.actor,
+      role: next.role,
+      action: r === (session?.role ?? 'learner') ? AUDIT_ACTIONS.login : AUDIT_ACTIONS.roleSwitch,
+      target: next.actor,
+      detail: `role=${next.role}`,
+    });
   };
 
   const refresh = async () => {
@@ -902,6 +926,8 @@ export default function R3AdminScreen({ onBack }: R3AdminScreenProps) {
           onSeed={handleSeed}
           seeding={seeding}
           onAttemptSaved={refresh}
+          role={role}
+          actor={actor}
         />
       )}
       {tab === 'topics' && <TopicsTab topics={topics} maxScore={10} />}

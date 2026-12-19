@@ -5,6 +5,7 @@
 import { supabase } from '@/lib/supabase';
 import { normalizeCard, type ContentCard } from '@/engine/contentCards';
 import { requireRole, type Role, type GuardResult } from '@/security/rbac';
+import { recordAudit, AUDIT_ACTIONS } from '@/security/auditLog';
 
 export type TeacherCardStatus = 'pending_approval' | 'approved' | 'rejected';
 
@@ -146,99 +147,18 @@ export async function setTeacherCardStatus(
     }
   }
   await recordAudit({
-    actor,
-    action: status === 'approved' ? 'approve_card' : 'reject_card',
+    user: actor,
+    role,
+    action: status === 'approved' ? AUDIT_ACTIONS.cardApprove : AUDIT_ACTIONS.cardReject,
     target: id,
   });
   return { allowed: true };
 }
 
-// ---------- Audit log (R4) ----------
-
-export interface AuditEntry {
-  id: string;
-  actor: string;
-  action: string;
-  target: string;
-  detail: string;
-  at: string;
-}
-
-const AUDIT_LS_KEY = 'leela-r4-audit-log';
-
-function readLocalAudit(): AuditEntry[] {
-  try {
-    const raw = localStorage.getItem(AUDIT_LS_KEY);
-    return raw ? (JSON.parse(raw) as AuditEntry[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalAudit(entries: AuditEntry[]): void {
-  try {
-    localStorage.setItem(AUDIT_LS_KEY, JSON.stringify(entries.slice(0, 200)));
-  } catch {
-    // storage full or blocked — ignore
-  }
-}
-
-export async function recordAudit(input: {
-  actor: string;
-  action: string;
-  target: string;
-  detail?: string;
-}): Promise<void> {
-  const entry: AuditEntry = {
-    id: `au-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    actor: input.actor,
-    action: input.action,
-    target: input.target,
-    detail: input.detail || '',
-    at: new Date().toISOString(),
-  };
-  writeLocalAudit([entry, ...readLocalAudit()]);
-  try {
-    await supabase.from('r3_audit_log').insert({
-      actor: entry.actor,
-      action: entry.action,
-      target: entry.target,
-      detail: entry.detail,
-    });
-  } catch {
-    // remote write failed — local mirror already saved
-  }
-}
-
-// content_admin only: merge the local mirror with the remote log (read via the
-// role-checked RPC, since the table itself denies direct SELECT).
-export async function loadAuditLog(role: Role): Promise<GuardResult & { entries: AuditEntry[] }> {
-  const guard = requireRole(role, ['content_admin']);
-  if (!guard.allowed) return { ...guard, entries: [] };
-
-  const local = readLocalAudit();
-  try {
-    const { data, error } = await supabase.rpc('read_audit_log');
-    if (!error && Array.isArray(data)) {
-      const remote: AuditEntry[] = data.map((r: Record<string, unknown>) => ({
-        id: String(r.id),
-        actor: String(r.actor || ''),
-        action: String(r.action || ''),
-        target: String(r.target || ''),
-        detail: String(r.detail || ''),
-        at: String(r.created_at || ''),
-      }));
-      const byId = new Map<string, AuditEntry>();
-      for (const e of [...local, ...remote]) byId.set(e.id, e);
-      const merged = [...byId.values()].sort((a, b) => b.at.localeCompare(a.at));
-      writeLocalAudit(merged);
-      return { allowed: true, entries: merged.slice(0, 100) };
-    }
-  } catch {
-    // remote read failed — fall back to the local mirror
-  }
-  return { allowed: true, entries: local.slice(0, 100) };
-}
+// Audit helpers live in @/security/auditLog (R4) — re-exported for existing
+// screen imports without changing call sites.
+export { loadAuditLog } from '@/security/auditLog';
+export type { AuditEntry } from '@/security/auditLog';
 
 // Approval gate: convert an approved teacher card into a learner-playable
 // ContentCard. Learner code should call this via getPlayableTeacherCards only.
