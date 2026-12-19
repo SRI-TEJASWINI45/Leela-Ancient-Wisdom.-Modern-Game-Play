@@ -304,7 +304,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
 
       {/* Custom Card Studio */}
       <button
-        onClick={() => onNavigate('custom-studio')}
+        onClick={() => onNavigate('studio-custom-card')}
         className="surface w-full p-6 mb-6 animate-fade-in-up flex items-center gap-4 text-left transition-all hover:scale-[1.01]"
       >
         <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
@@ -312,7 +312,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
           <Wand2 size={22} color="white" />
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>Custom Card Studio</h2>
+          <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>Custom Source → 3 Games &amp; Pre/Post Tests</h2>
           <p className="text-xs text-muted">Build a card, run grounding checks, play all 3 games and take pre/post tests</p>
         </div>
       </button>
