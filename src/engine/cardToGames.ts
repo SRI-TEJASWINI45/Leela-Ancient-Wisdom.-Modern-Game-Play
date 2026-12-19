@@ -70,9 +70,9 @@ export function buildQuiz(card: ContentCard): QuizItem[] {
 export function buildPairs(card: ContentCard): PairItem[] {
   return card.facts.map((fact) => ({
     id: `pair-${fact.id}`,
-    left: fact.pairKey,
+    left: fact.pairKey ?? fact.claim,
     right: fact.claim,
-    pairKey: fact.pairKey,
+    pairKey: fact.pairKey ?? fact.id,
   }));
 }
 
