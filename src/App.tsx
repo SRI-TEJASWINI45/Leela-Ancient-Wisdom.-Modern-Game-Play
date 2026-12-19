@@ -20,10 +20,14 @@ import QuranModule from '@/screens/QuranModule';
 import BibleModule from '@/screens/BibleModule';
 import DiscoverScreen from '@/screens/DiscoverScreen';
 import LevelUpNotification from '@/components/LevelUpNotification';
+import { Suspense, lazy } from 'react';
 import type { ThemeName } from '@/lib/supabase';
 import type { Language } from '@/lib/i18n';
 
-export type Page = 'games' | 'mitra' | 'subjects' | 'profile' | 'leaderboard' | 'leagues' | 'combat-arena' | 'mahabharat' | 'quran' | 'bible' | 'discover';
+const R1Hub = lazy(() => import('@/screens/R1Hub'));
+import type { Language } from '@/lib/i18n';
+
+export type Page = 'games' | 'mitra' | 'subjects' | 'profile' | 'leaderboard' | 'leagues' | 'combat-arena' | 'mahabharat' | 'quran' | 'bible' | 'discover' | 'r1-hub';
 
 function AppContent() {
   const { session, profile, loading } = useAuth();
@@ -154,6 +158,16 @@ function AppContent() {
       {page === 'profile' && <ProfileScreen onNavigate={(p) => setPage(p)} />}
 
       {page === 'discover' && <DiscoverScreen onBack={() => setPage('games')} onNavigate={(p) => setPage(p)} />}
+
+      {page === 'r1-hub' && (
+        <Suspense fallback={
+          <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center">
+            <div className="w-12 h-12 rounded-full animate-spin" style={{ borderTop: '2px solid var(--color-primary)' }} />
+          </div>
+        }>
+          <R1Hub onBack={() => setPage('games')} />
+        </Suspense>
+      )}
 
       {/* Level-up notification overlay */}
       {levelUpLevel && (

@@ -132,6 +132,20 @@ export default function GameLibrary({ onPlay, onNavigate }: GameLibraryProps) {
         </button>
       </div>
 
+      {/* R1 micro-games launcher */}
+      <div className="grid gap-4 md:grid-cols-3 mb-6">
+        <button onClick={() => onNavigate('r1-hub' as Page)} className="surface-alt p-5 rounded-xl transition-all hover:scale-[1.03] text-left neon-border-gold">
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl mb-3"
+            style={{ background: 'linear-gradient(135deg, #e8b04d, #c47a1e)' }}>
+            ⚡
+          </div>
+          <h3 className="text-base font-bold mb-1" style={{ color: 'var(--color-text)' }}>
+            Micro-Games
+          </h3>
+          <p className="text-xs text-muted">Quiz Race · Match Pairs · Timeline — one card, three games</p>
+        </button>
+      </div>
+
       {/* Cultural Module tabs */}
       <div className="grid gap-4 md:grid-cols-3 mb-6">
         <button onClick={() => onNavigate('mahabharat' as Page)} className="surface-alt p-5 rounded-xl transition-all hover:scale-[1.03] text-left ornament-border">
