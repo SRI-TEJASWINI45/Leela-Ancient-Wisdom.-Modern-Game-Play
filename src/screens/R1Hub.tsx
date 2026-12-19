@@ -30,7 +30,7 @@ function GameSkeleton() {
 }
 
 export default function R1Hub({ onBack, onNavigate }: R1HubProps) {
-  const { profile } = useAuth();
+  const { profile, updateProfile } = useAuth();
   const userId = profile?.id || null;
   const [cards, setCards] = useState<ContentCard[]>([]);
   const [cardIndex, setCardIndex] = useState(0);
@@ -59,6 +59,15 @@ export default function R1Hub({ onBack, onNavigate }: R1HubProps) {
     if (!card) return;
     const updated = await recordR1Round(userId, game || 'quiz-race', card.id, score, correct, total);
     setProgress(updated);
+    // Mirror game stats into the profile so they appear on the Profile screen
+    // (max-wins so other sources of progress are never lowered).
+    if (profile) {
+      void updateProfile({
+        total_score: Math.max(profile.total_score || 0, updated.points),
+        streak: Math.max(profile.streak || 0, updated.bestStreak),
+        player_level: Math.max(profile.player_level || 1, updated.level),
+      });
+    }
   };
 
   const handleExitGame = () => {

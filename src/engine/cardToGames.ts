@@ -76,18 +76,24 @@ export function buildPairs(card: ContentCard): PairItem[] {
   }));
 }
 
-// GAME 3: Timeline Ordering — facts with years, in shuffled order
+// GAME 3: Timeline Ordering — facts with years, in shuffled order.
+// Cards whose facts carry no year/order (e.g. some teacher uploads) fall back
+// to their listed order as pseudo-years so the mode stays playable.
 export function buildTimeline(card: ContentCard): TimelineItem[] {
   const dated = card.facts
     .map((f) => ({ fact: f, year: extractYear(f) }))
-    .filter((x): x is { fact: ContentCardFact; year: number } => x.year !== null)
-    .map(({ fact, year }) => ({
+    .filter((x): x is { fact: ContentCardFact; year: number } => x.year !== null);
+  const source = dated.length > 0
+    ? dated
+    : card.facts.map((fact, i) => ({ fact, year: i + 1 }));
+  return shuffle(
+    source.map(({ fact, year }) => ({
       id: `tl-${fact.id}`,
       claim: fact.claim,
       year,
       citation: fact.citation,
-    }));
-  return shuffle(dated);
+    }))
+  );
 }
 
 export function checkTimelineOrder(items: TimelineItem[], submittedIds: string[]): boolean {
