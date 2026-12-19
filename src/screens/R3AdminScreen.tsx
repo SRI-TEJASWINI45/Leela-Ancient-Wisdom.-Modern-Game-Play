@@ -7,19 +7,21 @@ import {
 } from '@/engine/r3Assessments';
 import {
   loadTeacherCards, submitTeacherCard, setTeacherCardStatus, teacherCardToContentCard,
-  type TeacherCard, type TeacherCardStatus,
+  loadAuditLog, type TeacherCard, type TeacherCardStatus, type AuditEntry,
 } from '@/engine/r3ContentAdmin';
+import { demoLogin, getLocalSession, isTeacher, requireRole, type Role } from '@/security/rbac';
 import type { ContentCard } from '@/engine/contentCards';
 import {
   ArrowLeft, GraduationCap, TrendingUp, ClipboardCheck, ShieldCheck, Download, Plus,
   Check, X, Loader2, Users, FlaskConical, Clock3, Sparkles, Lightbulb, BookOpen, Target, ChevronRight,
+  ScrollText, Lock, UserCog,
 } from 'lucide-react';
 
 interface R3AdminScreenProps {
   onBack: () => void;
 }
 
-type Tab = 'gain' | 'topics' | 'queue';
+type Tab = 'gain' | 'topics' | 'queue' | 'audit';
 
 type RunnerSpec =
   | { mode: 'card'; card: ContentCard; kind: 'pre' | 'post' }
@@ -498,12 +500,20 @@ function TopicsTab({ topics, maxScore }: { topics: TopicScore[]; maxScore: numbe
 
 // ---------- Tab (c): Content Approval Queue ----------
 
-function QueueTab({ cards, onRefresh }: { cards: TeacherCard[]; onRefresh: () => void }) {
+function QueueTab({ cards, role, actor, onSelectRole, onRefresh }: {
+  cards: TeacherCard[];
+  role: Role;
+  actor: string;
+  onSelectRole: (role: Role) => void;
+  onRefresh: () => void;
+}) {
   const [title, setTitle] = useState('');
   const [topic, setTopic] = useState('');
   const [source, setSource] = useState('');
   const [claims, setClaims] = useState('');
   const [busy, setBusy] = useState(false);
+  const [denied, setDenied] = useState(false);
+  const canApprove = isTeacher(role);
 
   const handleSubmit = async () => {
     if (!title.trim() || busy) return;
@@ -522,12 +532,44 @@ function QueueTab({ cards, onRefresh }: { cards: TeacherCard[]; onRefresh: () =>
   };
 
   const act = async (id: string, status: TeacherCardStatus) => {
-    await setTeacherCardStatus(id, status);
+    const res = await setTeacherCardStatus(id, status, role, actor);
+    if (!res.allowed) {
+      setDenied(true);
+      return;
+    }
+    setDenied(false);
     onRefresh();
   };
 
   return (
     <div className="space-y-4">
+      {/* R4 demo role login */}
+      <div className="surface p-4 ornament-border">
+        <div className="flex items-center gap-2 mb-1">
+          <UserCog size={15} style={{ color: 'var(--color-primary)' }} />
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Demo Role Login</p>
+        </div>
+        <p className="text-[11px] text-muted mb-2">
+          Signed in as <strong style={{ color: 'var(--color-text)' }}>{actor}</strong> · role <strong style={{ color: 'var(--color-primary)' }}>{role}</strong>. Approve/Reject needs teacher or content_admin.
+        </p>
+        <div className="flex gap-1.5 flex-wrap">
+          {(['learner', 'teacher', 'content_admin'] as Role[]).map((r) => (
+            <button
+              key={r}
+              onClick={() => onSelectRole(r)}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex-shrink-0"
+              style={
+                role === r
+                  ? { background: 'var(--color-primary)', color: 'var(--color-bg)' }
+                  : { background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }
+              }
+            >
+              {r === 'learner' ? 'Learner' : r === 'teacher' ? 'Teacher' : 'Content Admin'}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Upload form */}
       <div className="surface p-4 ornament-border">
         <div className="flex items-center gap-2 mb-3">
@@ -598,7 +640,12 @@ function QueueTab({ cards, onRefresh }: { cards: TeacherCard[]; onRefresh: () =>
                 <p className="text-[10px] text-muted mb-2">
                   {c.topic} · {c.facts.length} facts · submitted by {c.submittedBy}
                 </p>
-                {c.status === 'pending_approval' && (
+                {c.status === 'pending_approval' && !canApprove && (
+                  <p className="text-[10px] flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
+                    <Lock size={10} /> Locked — switch to Teacher or Content Admin to review
+                  </p>
+                )}
+                {c.status === 'pending_approval' && canApprove && (
                   <div className="flex gap-2">
                     <button
                       onClick={() => act(c.id, 'approved')}
@@ -621,6 +668,77 @@ function QueueTab({ cards, onRefresh }: { cards: TeacherCard[]; onRefresh: () =>
           })}
         </div>
       </div>
+      {denied && (
+        <div className="surface p-3" style={{ border: '1px solid var(--color-error, #e85d5d)' }}>
+          <p className="text-xs font-semibold" style={{ color: 'var(--color-error, #e85d5d)' }}>
+            403 Forbidden — your role cannot approve or reject content.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Tab (d): Audit Log (content_admin only, R4) ----------
+
+function AuditTab({ role }: { role: Role }) {
+  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void loadAuditLog(role).then((res) => {
+      if (alive) setEntries(res.allowed ? res.entries : null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [role]);
+
+  const guard = requireRole(role, ['content_admin']);
+  if (!guard.allowed) {
+    return (
+      <div className="surface p-4 ornament-border">
+        <div className="flex items-center gap-2 mb-2">
+          <Lock size={15} style={{ color: 'var(--color-error, #e85d5d)' }} />
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Audit Log — Restricted</p>
+        </div>
+        <p className="text-sm font-bold" style={{ color: 'var(--color-error, #e85d5d)' }}>
+          {guard.status} · {guard.error}
+        </p>
+        <p className="text-[11px] text-muted mt-1">
+          Only the content_admin role can view the audit trail. Switch roles in the Approval Queue tab.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="surface p-4 ornament-border">
+      <div className="flex items-center gap-2 mb-3">
+        <ScrollText size={15} style={{ color: 'var(--color-primary)' }} />
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted">Audit Log — content_admin</p>
+      </div>
+      <div className="space-y-2">
+        {entries === null && <p className="text-xs text-muted">Loading…</p>}
+        {entries !== null && entries.length === 0 && (
+          <p className="text-xs text-muted">No audit activity yet — approve or reject a card as teacher/content_admin.</p>
+        )}
+        {entries?.map((e) => (
+          <div key={e.id} className="surface-alt rounded-lg px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold min-w-0 truncate" style={{ color: 'var(--color-text)' }}>
+                {e.action.replace(/_/g, ' ')}
+              </p>
+              <p className="text-[10px] text-muted flex-shrink-0">
+                {new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              </p>
+            </div>
+            <p className="text-[10px] text-muted">
+              {e.actor} · target {e.target}{e.detail ? ` · ${e.detail}` : ''}
+            </p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -633,8 +751,15 @@ export default function R3AdminScreen({ onBack }: R3AdminScreenProps) {
   const [attempts, setAttempts] = useState<AssessmentAttempt[]>([]);
   const [teacherCards, setTeacherCards] = useState<TeacherCard[]>([]);
   const [seeding, setSeeding] = useState(false);
+  const [session, setSession] = useState(getLocalSession());
+  const role: Role = session?.role ?? 'learner';
+  const actor = session?.actor ?? 'Current User';
   const refreshedForDemo = useRef(false);
   const loaded = useRef(false);
+
+  const handleDemoLogin = (r: Role) => {
+    setSession(demoLogin(actor, r));
+  };
 
   const refresh = async () => {
     const [a, tc] = await Promise.all([loadAttempts(), loadTeacherCards()]);
@@ -681,6 +806,7 @@ export default function R3AdminScreen({ onBack }: R3AdminScreenProps) {
     { key: 'gain', label: 'Pre/Post & Gain', icon: GraduationCap },
     { key: 'topics', label: 'Weak Topics', icon: TrendingUp },
     { key: 'queue', label: 'Approval Queue', icon: ClipboardCheck },
+    { key: 'audit', label: 'Audit Log', icon: ScrollText },
   ];
 
   return (
@@ -735,7 +861,16 @@ export default function R3AdminScreen({ onBack }: R3AdminScreenProps) {
         />
       )}
       {tab === 'topics' && <TopicsTab topics={topics} maxScore={10} />}
-      {tab === 'queue' && <QueueTab cards={teacherCards} onRefresh={refresh} />}
+      {tab === 'queue' && (
+        <QueueTab
+          cards={teacherCards}
+          role={role}
+          actor={actor}
+          onSelectRole={handleDemoLogin}
+          onRefresh={refresh}
+        />
+      )}
+      {tab === 'audit' && <AuditTab role={role} />}
 
       {/* Demo data notice */}
       <p className="text-[10px] text-muted mt-4 text-center">
