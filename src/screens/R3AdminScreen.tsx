@@ -264,9 +264,9 @@ function TopicsTab({ topics, maxScore }: { topics: TopicScore[]; maxScore: numbe
         {topics.length === 0 && <p className="text-xs text-muted">No scores recorded yet.</p>}
         {topics.map((t) => (
           <div key={t.cardId}>
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center justify-between flex-wrap gap-x-2 mb-1">
               <p className="text-xs font-medium min-w-0 truncate" style={{ color: 'var(--color-text)' }}>{t.cardTitle}</p>
-              <p className="text-xs flex-shrink-0 ml-2 text-muted">
+              <p className="text-xs flex-shrink-0 text-muted">
                 avg {t.avgScore}/10 · {t.attempts} attempts
               </p>
             </div>
