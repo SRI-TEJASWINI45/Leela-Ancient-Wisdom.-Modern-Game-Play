@@ -2,7 +2,8 @@ import { useState, useEffect, Suspense, lazy } from 'react';
 import { loadContentCards, type ContentCard } from '@/engine/contentCards';
 import { loadR1Progress, recordR1Round, type R1GameState } from '@/engine/r1Progress';
 import { useAuth } from '@/context/AuthContext';
-import { ArrowLeft, Zap, Grid3X3, Clock, ListOrdered, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Zap, Grid3X3, Clock, ListOrdered, RefreshCw, BarChart3, ShieldAlert } from 'lucide-react';
+import type { Page } from '@/App';
 
 const QuizRace = lazy(() => import('@/engine/games/QuizRace'));
 const MatchPairs = lazy(() => import('@/engine/games/MatchPairs'));
@@ -10,6 +11,7 @@ const TimelineOrder = lazy(() => import('@/engine/games/TimelineOrder'));
 
 interface R1HubProps {
   onBack: () => void;
+  onNavigate?: (page: Page) => void;
 }
 
 type GameKey = 'quiz-race' | 'match-pairs' | 'timeline-order';
@@ -26,7 +28,7 @@ function GameSkeleton() {
   );
 }
 
-export default function R1Hub({ onBack }: R1HubProps) {
+export default function R1Hub({ onBack, onNavigate }: R1HubProps) {
   const { profile } = useAuth();
   const userId = profile?.id || null;
   const [cards, setCards] = useState<ContentCard[]>([]);
@@ -140,27 +142,54 @@ export default function R1Hub({ onBack }: R1HubProps) {
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted mt-2">{card?.topic} • {card?.facts.length} facts</p>
+            <p className="text-xs text-muted mt-2">
+              {card?.topic} • {card?.facts.length} facts
+              {card?.status === 'pending_approval' && (
+                <span className="ml-2 font-semibold" style={{ color: 'var(--color-warning, #e8b04d)' }}>
+                  Pending Approval
+                </span>
+              )}
+            </p>
           </div>
+
+          {/* R3 admin entry */}
+          {onNavigate && !game && (
+            <button
+              onClick={() => onNavigate('r3-gain')}
+              className="surface w-full p-3 mb-4 flex items-center gap-3 text-left transition-all hover:scale-[1.01]"
+            >
+              <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+                style={{ background: 'linear-gradient(135deg, #4dbf8a, #1a6e4a)' }}>
+                <BarChart3 size={17} color="white" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-xs font-bold" style={{ color: 'var(--color-text)' }}>Learning Gain & Content Admin</h3>
+                <p className="text-[10px] text-muted">Pre/post tests, weak topics, approval queue</p>
+              </div>
+            </button>
+          )}
 
           {/* Game launcher grid */}
           <div className="grid gap-3">
             {games.map((g) => {
               const Icon = g.icon;
+              const blocked = card?.status === 'pending_approval';
               return (
                 <button
                   key={g.key}
-                  onClick={() => setGame(g.key)}
-                  className="surface p-4 flex items-center gap-4 text-left transition-all hover:scale-[1.01]"
+                  onClick={() => { if (!blocked) setGame(g.key); }}
+                  disabled={blocked}
+                  className="surface p-4 flex items-center gap-4 text-left transition-all hover:scale-[1.01] disabled:opacity-60"
                 >
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
-                    style={{ background: g.gradient }}>
-                    <Icon size={22} color="white" />
+                    style={{ background: blocked ? 'var(--color-surface-alt)' : g.gradient }}>
+                    <Icon size={22} color={blocked ? 'var(--color-text-muted)' : 'white'} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>{g.title}</h3>
-                    <p className="text-xs text-muted">{g.desc}</p>
+                    <p className="text-xs text-muted">{blocked ? 'This card is pending approval' : g.desc}</p>
                   </div>
+                  {blocked && <ShieldAlert size={16} style={{ color: 'var(--color-warning, #e8b04d)' }} />}
                 </button>
               );
             })}

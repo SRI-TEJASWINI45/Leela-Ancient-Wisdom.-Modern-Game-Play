@@ -26,8 +26,9 @@ import type { Language } from '@/lib/i18n';
 
 const R1Hub = lazy(() => import('@/screens/R1Hub'));
 const R2Lab = lazy(() => import('@/screens/R2Lab'));
+const R3AdminScreen = lazy(() => import('@/screens/R3AdminScreen'));
 
-export type Page = 'games' | 'mitra' | 'subjects' | 'profile' | 'leaderboard' | 'leagues' | 'combat-arena' | 'mahabharat' | 'quran' | 'bible' | 'discover' | 'r1-hub' | 'r2-lab';
+export type Page = 'games' | 'mitra' | 'subjects' | 'profile' | 'leaderboard' | 'leagues' | 'combat-arena' | 'mahabharat' | 'quran' | 'bible' | 'discover' | 'r1-hub' | 'r2-lab' | 'r3-gain';
 
 function AppContent() {
   const { session, profile, loading } = useAuth();
@@ -165,7 +166,7 @@ function AppContent() {
             <div className="w-12 h-12 rounded-full animate-spin" style={{ borderTop: '2px solid var(--color-primary)' }} />
           </div>
         }>
-          <R1Hub onBack={() => setPage('games')} />
+          <R1Hub onBack={() => setPage('games')} onNavigate={(p) => setPage(p)} />
         </Suspense>
       )}
 
@@ -176,6 +177,16 @@ function AppContent() {
           </div>
         }>
           <R2Lab onBack={() => setPage('games')} />
+        </Suspense>
+      )}
+
+      {page === 'r3-gain' && (
+        <Suspense fallback={
+          <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center">
+            <div className="w-12 h-12 rounded-full animate-spin" style={{ borderTop: '2px solid var(--color-primary)' }} />
+          </div>
+        }>
+          <R3AdminScreen onBack={() => setPage('games')} />
         </Suspense>
       )}
 

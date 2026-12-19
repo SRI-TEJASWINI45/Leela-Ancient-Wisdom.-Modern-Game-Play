@@ -9,7 +9,7 @@ import AvatarInventory from '@/components/AvatarInventory';
 import LearningCarousel from '@/components/LearningCarousel';
 import type { ThemeName } from '@/lib/supabase';
 import type { Page } from '@/App';
-import { Palette, Sparkles, MessageCircle, Flame, Calendar, Check, Trophy, Globe, Star, FlaskConical } from 'lucide-react';
+import { Palette, Sparkles, MessageCircle, Flame, Calendar, Check, Trophy, Globe, Star, FlaskConical, BarChart3 } from 'lucide-react';
 
 interface ProfileScreenProps {
   onNavigate: (page: Page) => void;
@@ -295,6 +295,21 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
         <div className="flex-1">
           <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>R2 Fact-Check Lab</h2>
           <p className="text-xs text-muted">Generate 50 items from source text and audit factual grounding</p>
+        </div>
+      </button>
+
+      {/* R3 Learning Gain & Content Admin */}
+      <button
+        onClick={() => onNavigate('r3-gain')}
+        className="surface w-full p-6 mb-6 animate-fade-in-up flex items-center gap-4 text-left transition-all hover:scale-[1.01]"
+      >
+        <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
+          style={{ background: 'linear-gradient(135deg, #4dbf8a, #1a6e4a)' }}>
+          <BarChart3 size={22} color="white" />
+        </div>
+        <div className="flex-1">
+          <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>Learning Gain & Content Admin</h2>
+          <p className="text-xs text-muted">Pre/post tests, weak topics, approval queue</p>
         </div>
       </button>
 

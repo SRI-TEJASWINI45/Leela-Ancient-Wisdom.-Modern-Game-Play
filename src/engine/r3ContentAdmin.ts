@@ -1,0 +1,152 @@
+// R3: Teacher content card upload + approval gate. Teacher-submitted cards get
+// status 'pending_approval'; only 'approved' cards ever reach learners.
+// Writes through to Supabase when signed in; always mirrors to localStorage.
+
+import { supabase } from '@/lib/supabase';
+import { normalizeCard, type ContentCard } from '@/engine/contentCards';
+
+export type TeacherCardStatus = 'pending_approval' | 'approved' | 'rejected';
+
+export interface TeacherCard {
+  id: string;
+  title: string;
+  topic: string;
+  sourceText: string;
+  facts: Array<{ claim: string; citation: string }>;
+  status: TeacherCardStatus;
+  submittedBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const LS_KEY = 'leela-r3-teacher-cards';
+
+function readLocal(): TeacherCard[] {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    return raw ? (JSON.parse(raw) as TeacherCard[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocal(cards: TeacherCard[]): void {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(cards));
+  } catch {
+    // storage full or blocked — ignore
+  }
+}
+
+async function fetchRemote(): Promise<TeacherCard[] | null> {
+  try {
+    const { data, error } = await supabase
+      .from('r3_teacher_cards')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error || !data) return null;
+    return data.map((r: Record<string, unknown>) => ({
+      id: String(r.id),
+      title: String(r.title),
+      topic: String(r.topic),
+      sourceText: String(r.source_text || ''),
+      facts: Array.isArray(r.facts)
+        ? (r.facts as Array<{ claim?: string; citation?: string }>).map((f) => ({
+            claim: String(f.claim || ''),
+            citation: String(f.citation || ''),
+          }))
+        : [],
+      status: r.status as TeacherCardStatus,
+      submittedBy: String(r.submitted_by || 'Teacher'),
+      createdAt: String(r.created_at),
+      updatedAt: String(r.updated_at),
+    }));
+  } catch {
+    return null;
+  }
+}
+
+async function upsertRemote(card: TeacherCard): Promise<void> {
+  try {
+    await supabase.from('r3_teacher_cards').upsert({
+      id: card.id,
+      title: card.title,
+      topic: card.topic,
+      source_text: card.sourceText,
+      facts: card.facts,
+      status: card.status,
+      submitted_by: card.submittedBy,
+      updated_at: new Date().toISOString(),
+    });
+  } catch {
+    // remote write failed — local mirror already saved
+  }
+}
+
+export async function loadTeacherCards(): Promise<TeacherCard[]> {
+  const local = readLocal();
+  const remote = await fetchRemote();
+  if (!remote) return local;
+  const byId = new Map<string, TeacherCard>();
+  for (const c of [...local, ...remote]) byId.set(c.id, c);
+  return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function submitTeacherCard(input: {
+  title: string;
+  topic: string;
+  sourceText: string;
+  facts: Array<{ claim: string; citation: string }>;
+  submittedBy: string;
+}): Promise<TeacherCard> {
+  const now = new Date().toISOString();
+  const card: TeacherCard = {
+    id: `tc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title: input.title.trim(),
+    topic: input.topic.trim() || 'Heritage',
+    sourceText: input.sourceText.trim(),
+    facts: input.facts.filter((f) => f.claim.trim()),
+    status: 'pending_approval',
+    submittedBy: input.submittedBy.trim() || 'Teacher',
+    createdAt: now,
+    updatedAt: now,
+  };
+  writeLocal([card, ...readLocal()]);
+  await upsertRemote(card);
+  return card;
+}
+
+export async function setTeacherCardStatus(id: string, status: TeacherCardStatus): Promise<void> {
+  const local = readLocal();
+  const idx = local.findIndex((c) => c.id === id);
+  if (idx >= 0) {
+    local[idx] = { ...local[idx], status, updatedAt: new Date().toISOString() };
+    writeLocal(local);
+  }
+  const card = local.find((c) => c.id === id);
+  if (card) await upsertRemote(card);
+}
+
+// Approval gate: convert an approved teacher card into a learner-playable
+// ContentCard. Learner code should call this via getPlayableTeacherCards only.
+export function teacherCardToContentCard(card: TeacherCard): ContentCard {
+  return normalizeCard({
+    id: card.id,
+    title: card.title,
+    topic: card.topic,
+    status: card.status,
+    source_text: card.sourceText || undefined,
+    facts: card.facts.map((f, i) => ({
+      id: `f${i + 1}`,
+      claim: f.claim,
+      citation: f.citation || card.title,
+    })),
+  });
+}
+
+export function getPlayableTeacherCards(cards: TeacherCard[]): ContentCard[] {
+  return cards
+    .filter((c) => c.status === 'approved')
+    .map(teacherCardToContentCard);
+}
