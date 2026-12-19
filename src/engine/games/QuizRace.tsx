@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { ContentCard } from '@/engine/contentCards';
 import { buildQuiz, type QuizItem } from '@/engine/cardToGames';
-import { Timer, Zap, Check, X, ArrowRight, RotateCcw } from 'lucide-react';
+import { loadElo, recordEloAnswer, difficultyForElo, DEFAULT_ELO, type EloState } from '@/engine/eloEngine';
+import { useAuth } from '@/context/AuthContext';
+import { Timer, Zap, Check, X, ArrowRight, RotateCcw, Gauge, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
 interface QuizRaceProps {
   card: ContentCard;
@@ -12,7 +14,9 @@ interface QuizRaceProps {
 const ROUND_SECONDS = 20;
 
 export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
-  const questions = useMemo(() => buildQuiz(card), [card]);
+  const { profile } = useAuth();
+  const userId = profile?.id || null;
+  const [questions, setQuestions] = useState<QuizItem[]>(() => buildQuiz(card));
   const [qi, setQi] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(ROUND_SECONDS);
@@ -20,8 +24,56 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
   const [correct, setCorrect] = useState(0);
   const [combo, setCombo] = useState(0);
   const [done, setDone] = useState(false);
+  const [elo, setElo] = useState<EloState | null>(null);
+  const [stepNote, setStepNote] = useState<'up' | 'down' | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    loadElo(userId).then((e) => { if (live) setElo(e); });
+    return () => { live = false; };
+  }, [userId]);
 
   const q: QuizItem | undefined = questions[qi];
+
+  // On a difficulty step, re-select upcoming questions so the shift is felt
+  const reshuffleRemaining = (from: number) => {
+    setQuestions((prev) => {
+      const rest = prev.slice(from);
+      for (let i = rest.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rest[i], rest[j]] = [rest[j], rest[i]];
+      }
+      return [...prev.slice(0, from), ...rest];
+    });
+  };
+
+  const applyAnswer = async (isRight: boolean) => {
+    const res = await recordEloAnswer(userId, isRight, difficultyForElo(elo?.eloRating ?? DEFAULT_ELO));
+    setElo(res);
+    if (res.stepped) {
+      setStepNote(res.stepped);
+      reshuffleRemaining(qi + 1);
+    }
+  };
+
+  const simulate = async (isRight: boolean) => {
+    if (picked !== null || done) return;
+    let last: Awaited<ReturnType<typeof recordEloAnswer>> = elo
+      ? { ...elo, stepped: null }
+      : { eloRating: DEFAULT_ELO, rightStreak: 0, wrongStreak: 0, stepped: null };
+    for (let i = 0; i < 3; i++) {
+      last = await recordEloAnswer(userId, isRight, difficultyForElo(last.eloRating));
+    }
+    setElo(last);
+    if (last.stepped) {
+      setStepNote(last.stepped);
+      reshuffleRemaining(qi + 1);
+    }
+  };
+
+  const nextLabel = elo
+    ? elo.rightStreak === 2 ? 'Harder' : elo.wrongStreak === 2 ? 'Easier' : 'Steady'
+    : 'Steady';
 
   useEffect(() => {
     if (done || picked !== null) return;
@@ -46,6 +98,7 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
     } else {
       setCombo(0);
     }
+    void applyAnswer(isRight);
   };
 
   const handleNext = () => {
@@ -95,6 +148,53 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
         <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
           {qi + 1}/{questions.length}
         </div>
+      </div>
+
+      {/* Adaptive difficulty badge */}
+      {elo && (
+        <div className="flex items-center justify-between surface px-3 py-2 text-xs animate-fade-in-up">
+          <div className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--color-primary)' }}>
+            <Gauge size={14} />
+            Elo {elo.eloRating}
+          </div>
+          <div className="flex items-center gap-1.5" style={{ color: 'var(--color-text-muted)' }}>
+            <span style={{ color: '#4dbf8a' }}>R{elo.rightStreak}</span>
+            <span style={{ color: '#e85d5d' }}>W{elo.wrongStreak}</span>
+          </div>
+          <div className="flex items-center gap-1 font-medium"
+            style={{ color: nextLabel === 'Harder' ? '#4dbf8a' : nextLabel === 'Easier' ? '#e85d5d' : 'var(--color-text-muted)' }}>
+            {nextLabel === 'Harder' ? <TrendingUp size={13} /> : nextLabel === 'Easier' ? <TrendingDown size={13} /> : <Minus size={13} />}
+            Next: {nextLabel}
+          </div>
+        </div>
+      )}
+
+      {/* Difficulty step feedback */}
+      {stepNote && (
+        <p className="text-xs text-center animate-fade-in-up"
+          style={{ color: stepNote === 'up' ? '#4dbf8a' : '#e85d5d' }}>
+          {stepNote === 'up' ? 'Difficulty stepped up — questions reshuffled' : 'Difficulty stepped down — questions reshuffled'}
+        </p>
+      )}
+
+      {/* Demo controls */}
+      <div className="flex items-center justify-center gap-2">
+        <button
+          onClick={() => void simulate(true)}
+          disabled={picked !== null || done}
+          className="px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all disabled:opacity-50"
+          style={{ background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-text-muted)' }}
+        >
+          Simulate 3 Right
+        </button>
+        <button
+          onClick={() => void simulate(false)}
+          disabled={picked !== null || done}
+          className="px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all disabled:opacity-50"
+          style={{ background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-text-muted)' }}
+        >
+          Simulate 3 Wrong
+        </button>
       </div>
 
       {/* Timer bar */}
