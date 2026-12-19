@@ -123,9 +123,17 @@ export async function setTeacherCardStatus(id: string, status: TeacherCardStatus
   if (idx >= 0) {
     local[idx] = { ...local[idx], status, updatedAt: new Date().toISOString() };
     writeLocal(local);
+    await upsertRemote(local[idx]);
+  } else {
+    // Card only exists remotely (e.g. cleared localStorage): fetch, patch, persist
+    const remote = await fetchRemote();
+    const card = remote?.find((c) => c.id === id);
+    if (card) {
+      const updated = { ...card, status, updatedAt: new Date().toISOString() };
+      writeLocal([updated, ...readLocal()]);
+      await upsertRemote(updated);
+    }
   }
-  const card = local.find((c) => c.id === id);
-  if (card) await upsertRemote(card);
 }
 
 // Approval gate: convert an approved teacher card into a learner-playable
