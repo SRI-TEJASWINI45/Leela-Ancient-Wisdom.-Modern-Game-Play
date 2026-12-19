@@ -10,7 +10,7 @@ import LearningCarousel from '@/components/LearningCarousel';
 import R4SecurityPanel from '@/components/R4SecurityPanel';
 import type { ThemeName } from '@/lib/supabase';
 import type { Page } from '@/App';
-import { Palette, Sparkles, MessageCircle, Flame, Calendar, Check, Trophy, Globe, Star, FlaskConical, BarChart3 } from 'lucide-react';
+import { Palette, Sparkles, MessageCircle, Flame, Calendar, Check, Trophy, Globe, Star, FlaskConical, BarChart3, Gamepad2 } from 'lucide-react';
 
 interface ProfileScreenProps {
   onNavigate: (page: Page) => void;
@@ -286,6 +286,21 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
 
       {/* R4 Security panel */}
       <R4SecurityPanel onOpenAdmin={() => onNavigate('r3-gain')} />
+
+      {/* Source to 3 Games preview */}
+      <button
+        onClick={() => onNavigate('source-preview')}
+        className="surface w-full p-6 mb-6 animate-fade-in-up flex items-center gap-4 text-left transition-all hover:scale-[1.01]"
+      >
+        <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
+          style={{ background: 'linear-gradient(135deg, #e8b04d, #c47a1e)' }}>
+          <Gamepad2 size={22} color="white" />
+        </div>
+        <div className="flex-1">
+          <h2 className="text-sm font-bold" style={{ color: 'var(--color-text)' }}>Source to 3 Games</h2>
+          <p className="text-xs text-muted">Paste source + facts, check grounding, preview Quiz Race, Pairs &amp; Timeline</p>
+        </div>
+      </button>
 
       {/* R2 Fact-Check Lab */}
       <button
