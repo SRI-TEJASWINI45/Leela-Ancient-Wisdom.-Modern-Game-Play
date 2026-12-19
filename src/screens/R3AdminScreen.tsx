@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import {
-  buildAssessment, loadAttempts, saveAttempt, seedDemoCohort, isDemoCohortSeeded,
-  computeGains, computeCohortStats, buildScoresCsv, buildScoresJson, computeWeakTopics,
+  buildAssessment, buildAssessmentPair, loadAttempts, saveAttempt, seedDemoCohort, isDemoCohortSeeded,
+  isGeminiConfigured, computeGains, computeCohortStats, buildScoresCsv, buildScoresJson, computeWeakTopics,
   DEMO_LEARNERS, type AssessmentAttempt, type AssessmentQuestion, type LearningGain, type TopicScore,
 } from '@/engine/r3Assessments';
 import {
@@ -12,7 +12,7 @@ import {
 import type { ContentCard } from '@/engine/contentCards';
 import {
   ArrowLeft, GraduationCap, TrendingUp, ClipboardCheck, ShieldCheck, Download, Plus,
-  Check, X, Loader2, Users, FlaskConical, Clock3,
+  Check, X, Loader2, Users, FlaskConical, Clock3, Sparkles, Lightbulb, BookOpen, Target,
 } from 'lucide-react';
 
 interface R3AdminScreenProps {
@@ -20,6 +20,10 @@ interface R3AdminScreenProps {
 }
 
 type Tab = 'gain' | 'topics' | 'queue';
+
+type RunnerSpec =
+  | { mode: 'card'; card: ContentCard; kind: 'pre' | 'post' }
+  | { mode: 'custom'; questions: AssessmentQuestion[]; kind: 'pre' | 'post'; topic: string };
 
 const STATUS_STYLE: Record<TeacherCardStatus, { label: string; color: string }> = {
   pending_approval: { label: 'Pending Approval', color: 'var(--color-warning, #e8b04d)' },
@@ -42,13 +46,17 @@ function downloadFile(content: string, filename: string, mime: string) {
 // ---------- Pre/Post test runner ----------
 
 function TestRunner({
-  card, kind, onDone,
+  spec, onDone,
 }: {
-  card: ContentCard;
-  kind: 'pre' | 'post';
+  spec: RunnerSpec;
   onDone: (score: number) => void;
 }) {
-  const questions = useMemo(() => buildAssessment(card, kind === 'pre' ? 0 : 1), [card, kind]);
+  const questions = useMemo<AssessmentQuestion[]>(() => {
+    if (spec.mode === 'custom') return spec.questions;
+    return buildAssessment(spec.card, spec.kind === 'pre' ? 0 : 1);
+  }, [spec]);
+  const title = spec.mode === 'card' ? spec.card.title : spec.topic;
+  const kind = spec.mode === 'card' ? spec.kind : spec.kind;
   const [qi, setQi] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [correct, setCorrect] = useState(0);
@@ -76,7 +84,7 @@ function TestRunner({
     <div className="surface p-4 ornament-border animate-fade-in-up">
       <div className="flex items-center justify-between mb-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-          {kind === 'pre' ? 'Pre-Test' : 'Post-Test'} — {card.title}
+          {kind === 'pre' ? 'Pre-Test' : 'Post-Test'} — {title}
         </p>
         <p className="text-xs text-muted">{qi + 1}/{questions.length}</p>
       </div>
@@ -103,9 +111,18 @@ function TestRunner({
         })}
       </div>
       {picked !== null && (
-        <button onClick={handleNext} className="btn-primary w-full justify-center text-sm mt-3">
-          {qi + 1 >= questions.length ? 'Submit' : 'Next'}
-        </button>
+        <>
+          <div className="surface-alt rounded-xl p-3 mt-3">
+            <p className="text-xs font-semibold mb-1" style={{ color: picked === q.answerIndex ? '#4dbf8a' : '#e85d5d' }}>
+              {picked === q.answerIndex ? 'Correct' : 'Not quite'}
+            </p>
+            <p className="text-[11px] text-muted leading-relaxed">{q.explanation}</p>
+            <p className="text-[10px] text-muted mt-1.5 italic">Source: {q.citation}</p>
+          </div>
+          <button onClick={handleNext} className="btn-primary w-full justify-center text-sm mt-3">
+            {qi + 1 >= questions.length ? 'Submit' : 'Next'}
+          </button>
+        </>
       )}
     </div>
   );
@@ -113,39 +130,80 @@ function TestRunner({
 
 // ---------- Tab (a): Pre/Post & Gain ----------
 
-function GainTab({ cards, attempts, gains, cohort, onSeed, seeding }: {
+function GainTab({ cards, attempts, gains, cohort, onSeed, seeding, onAttemptSaved }: {
   cards: ContentCard[];
   attempts: AssessmentAttempt[];
   gains: LearningGain[];
   cohort: ReturnType<typeof computeCohortStats>;
   onSeed: () => void;
   seeding: boolean;
+  onAttemptSaved: () => void;
 }) {
   const { profile } = useAuth();
-  const [runner, setRunner] = useState<{ cardId: string; kind: 'pre' | 'post' } | null>(null);
+  const [runner, setRunner] = useState<RunnerSpec | null>(null);
+  const [customText, setCustomText] = useState('');
+  const [customTopic, setCustomTopic] = useState('');
+  const [customBusy, setCustomBusy] = useState(false);
+  const [customPair, setCustomPair] = useState<{ pre: AssessmentQuestion[]; post: AssessmentQuestion[]; topic: string } | null>(null);
+  const [insights, setInsights] = useState<{ score: number; kind: 'pre' | 'post'; total: number } | null>(null);
 
   const handleDone = async (score: number) => {
     if (!runner) return;
+    const cardId = runner.mode === 'card' ? runner.card.id : `custom-${runner.topic.toLowerCase().replace(/\s+/g, '-').slice(0, 24) || 'content'}`;
+    const kind = runner.kind;
     await saveAttempt({
       learnerName: profile?.display_name || 'Current User',
-      cardId: runner.cardId,
-      kind: runner.kind,
+      cardId,
+      kind,
       score,
       isDemo: false,
     });
     setRunner(null);
-    window.location.reload();
+    setInsights({ score, kind, total: 10 });
+    onAttemptSaved();
+  };
+
+  const handleGenerateCustom = async () => {
+    if (!customText.trim() || customBusy) return;
+    setCustomBusy(true);
+    const pair = await buildAssessmentPair(customText, customTopic);
+    setCustomBusy(false);
+    if (pair.pre.length > 0) {
+      setCustomPair({ ...pair, topic: customTopic.trim() || 'Custom Content' });
+    }
   };
 
   if (runner) {
-    const card = cards.find((c) => c.id === runner.cardId);
-    if (card) {
-      return <TestRunner card={card} kind={runner.kind} onDone={handleDone} />;
-    }
+    return <TestRunner spec={runner} onDone={handleDone} />;
   }
 
   return (
     <div className="space-y-4">
+      {/* Post-test learnings & insights (shown after submitting a test) */}
+      {insights && (
+        <div className="surface p-4 ornament-border animate-fade-in-up">
+          <div className="flex items-center gap-2 mb-2">
+            <Lightbulb size={15} style={{ color: 'var(--color-primary)' }} />
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+              {insights.kind === 'post' ? 'Post-Test Learnings & Insights' : 'Pre-Test Baseline Check'}
+            </p>
+          </div>
+          <p className="text-sm font-bold mb-2" style={{ color: 'var(--color-text)' }}>
+            You scored {insights.score}/{insights.total}
+          </p>
+          {insights.kind === 'post' ? (
+            <div className="space-y-1.5 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+              <p className="flex items-start gap-1.5"><Check size={12} className="mt-0.5 flex-shrink-0" style={{ color: '#4dbf8a' }} /> Concepts mastered: {insights.score} of {insights.total} post-test items answered correctly.</p>
+              <p className="flex items-start gap-1.5"><TrendingUp size={12} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--color-primary)' }} /> What changed since baseline: your gain is recorded in the cohort panel below.</p>
+              <p className="flex items-start gap-1.5"><Target size={12} className="mt-0.5 flex-shrink-0" style={{ color: '#e8b04d' }} /> Remaining gaps: the {insights.total - insights.score} missed items — re-run the test after review to close them.</p>
+            </div>
+          ) : (
+            <p className="text-xs text-muted">Baseline recorded — take the Post-Test after studying to measure your learning gain.</p>
+          )}
+          <button onClick={() => setInsights(null)} className="btn-ghost text-xs mt-2">Dismiss</button>
+        </div>
+      )}
+
       {/* Cohort stats */}
       <div className="surface p-4 ornament-border">
         <div className="flex items-center justify-between mb-3">
@@ -186,30 +244,119 @@ function GainTab({ cards, attempts, gains, cohort, onSeed, seeding }: {
         </p>
       </div>
 
-      {/* Take a real test */}
+      {/* Take a real test — Pre-Test (baseline) section */}
       <div className="surface p-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">Take a Test (Current User)</p>
+        <div className="flex items-center gap-2 mb-1">
+          <BookOpen size={14} style={{ color: 'var(--color-primary)' }} />
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Pre-Test — Baseline Check</p>
+        </div>
+        <p className="text-[11px] text-muted mb-2">Taken before studying. Establishes what the learner already knows.</p>
         <div className="space-y-2">
           {cards.slice(0, 3).map((c) => (
             <div key={c.id} className="flex items-center gap-2">
               <p className="text-xs flex-1 min-w-0 truncate" style={{ color: 'var(--color-text)' }}>{c.title}</p>
               <button
-                onClick={() => setRunner({ cardId: c.id, kind: 'pre' })}
+                onClick={() => setRunner({ mode: 'card', card: c, kind: 'pre' })}
                 className="px-2.5 py-1 rounded-lg text-[10px] font-medium flex-shrink-0"
                 style={{ background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
               >
-                Pre
-              </button>
-              <button
-                onClick={() => setRunner({ cardId: c.id, kind: 'post' })}
-                className="px-2.5 py-1 rounded-lg text-[10px] font-medium flex-shrink-0"
-                style={{ background: 'var(--color-primary)', color: 'var(--color-bg)' }}
-              >
-                Post
+                Start Pre-Test
               </button>
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Post-Test section */}
+      <div className="surface p-4">
+        <div className="flex items-center gap-2 mb-1">
+          <Target size={14} style={{ color: '#4dbf8a' }} />
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Post-Test — Measure the Gain</p>
+        </div>
+        <p className="text-[11px] text-muted mb-2">Taken after studying. Compared against the baseline to compute learning gain and insights.</p>
+        <div className="space-y-2">
+          {cards.slice(0, 3).map((c) => (
+            <div key={c.id} className="flex items-center gap-2">
+              <p className="text-xs flex-1 min-w-0 truncate" style={{ color: 'var(--color-text)' }}>{c.title}</p>
+              <button
+                onClick={() => setRunner({ mode: 'card', card: c, kind: 'post' })}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-medium flex-shrink-0"
+                style={{ background: 'var(--color-primary)', color: 'var(--color-bg)' }}
+              >
+                Start Post-Test
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Generate Pre/Post from Custom Content */}
+      <div className="surface p-4 ornament-border">
+        <div className="flex items-center gap-2 mb-1">
+          <Sparkles size={14} style={{ color: 'var(--color-primary)' }} />
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Generate Pre/Post from Custom Content</p>
+          <span
+            className="ml-auto px-2 py-0.5 rounded-full text-[9px] font-bold uppercase"
+            style={{
+              background: 'var(--color-surface-alt)',
+              border: '1px solid var(--color-border)',
+              color: isGeminiConfigured() ? 'var(--color-success, #4dbf8a)' : 'var(--color-text-muted)',
+            }}
+          >
+            {isGeminiConfigured() ? 'Gemini live' : 'Offline mode'}
+          </span>
+        </div>
+        <p className="text-[11px] text-muted mb-2">
+          Paste any text or topic — get a 10-question pre-test and a 10-question post-test on it.
+        </p>
+        <input
+          value={customTopic}
+          onChange={(e) => setCustomTopic(e.target.value)}
+          placeholder="Topic (optional, e.g. Monsoon Navigation)"
+          className="w-full surface-alt rounded-xl px-3 py-2 text-sm outline-none mb-2"
+          style={{ color: 'var(--color-text)', border: '1px solid var(--color-border)' }}
+        />
+        <textarea
+          value={customText}
+          onChange={(e) => setCustomText(e.target.value)}
+          rows={4}
+          placeholder="Paste source text here…"
+          className="w-full surface-alt rounded-xl px-3 py-2 text-sm outline-none resize-y"
+          style={{ color: 'var(--color-text)', border: '1px solid var(--color-border)' }}
+        />
+        <button
+          onClick={handleGenerateCustom}
+          disabled={!customText.trim() || customBusy}
+          className="btn-primary w-full justify-center text-sm mt-2 disabled:opacity-50"
+        >
+          {customBusy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+          Generate 10 Pre + 10 Post Questions
+        </button>
+        {customPair && (
+          <div className="mt-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <p className="text-xs flex-1 min-w-0 truncate" style={{ color: 'var(--color-text)' }}>
+                "{customPair.topic}" — {customPair.pre.length} pre + {customPair.post.length} post ready
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setRunner({ mode: 'custom', questions: customPair.pre, kind: 'pre', topic: customPair.topic })}
+                className="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold"
+                style={{ background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+              >
+                Take Pre-Test
+              </button>
+              <button
+                onClick={() => setRunner({ mode: 'custom', questions: customPair.post, kind: 'post', topic: customPair.topic })}
+                className="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold"
+                style={{ background: 'var(--color-primary)', color: 'var(--color-bg)' }}
+              >
+                Take Post-Test
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Per-learner gains */}
@@ -521,6 +668,7 @@ export default function R3AdminScreen({ onBack }: R3AdminScreenProps) {
           cohort={cohort}
           onSeed={handleSeed}
           seeding={seeding}
+          onAttemptSaved={refresh}
         />
       )}
       {tab === 'topics' && <TopicsTab topics={topics} maxScore={10} />}

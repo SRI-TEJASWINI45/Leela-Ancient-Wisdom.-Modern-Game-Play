@@ -1,5 +1,6 @@
-// R3: Learning gain measurement — 10-question pre/post tests per content card,
-// per-learner gain computation, demo cohort seeding, and raw-score CSV export.
+// R3: Learning gain measurement — rich 10-question pre/post tests per content
+// card AND from arbitrary custom text (Gemini when configured, smart sentence
+// extractor offline), per-learner gain computation, demo cohort, CSV export.
 // Writes through to Supabase when signed in; always mirrors to localStorage.
 
 import { supabase } from '@/lib/supabase';
@@ -11,6 +12,9 @@ export interface AssessmentQuestion {
   options: string[];
   answerIndex: number;
   citation: string;
+  explanation: string;
+  topic: string;
+  source: string;
 }
 
 export interface AssessmentAttempt {
@@ -42,7 +46,44 @@ export interface CohortStats {
 
 const LS_KEY = 'leela-r3-attempts';
 
-// ---------- Deterministic test generation from a card ----------
+const MODEL = import.meta.env.VITE_MITRA_AI_MODEL as string | undefined;
+const API_KEY = import.meta.env.VITE_GEMINI_API_KEY as string | undefined;
+
+export function isGeminiConfigured(): boolean {
+  return Boolean(MODEL && API_KEY);
+}
+
+// ---------- Seed extraction ----------
+
+interface Seed {
+  claim: string;
+  citation: string;
+  year: number | null;
+}
+
+function extractYearFromClaim(claim: string): number | null {
+  const m = claim.match(/\b(1[0-9]{3}|20[0-9]{2})\b/);
+  return m ? parseInt(m[0], 10) : null;
+}
+
+function seedsFromCard(card: ContentCard): Seed[] {
+  return card.facts.map((f) => ({
+    claim: f.claim,
+    citation: f.citation,
+    year: extractYearFromClaim(f.claim),
+  }));
+}
+
+function seedsFromText(text: string, citation: string): Seed[] {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 20)
+    .slice(0, 12)
+    .map((s) => ({ claim: s, citation, year: extractYearFromClaim(s) }));
+}
+
+// ---------- Deterministic question builder (offline) ----------
 
 function seededShuffle<T>(arr: T[], seed: number): T[] {
   const a = [...arr];
@@ -55,59 +96,199 @@ function seededShuffle<T>(arr: T[], seed: number): T[] {
   return a;
 }
 
-function extractYearFromClaim(claim: string): number | null {
-  const m = claim.match(/\b(1[0-9]{3}|20[0-9]{2})\b/);
-  return m ? parseInt(m[0], 10) : null;
+function hashText(text: string): number {
+  return [...text].reduce((acc, c) => acc + c.charCodeAt(0), 0);
 }
 
-// Build a deterministic 10-question test. `variant` 0 = pre, 1 = post:
-// same underlying facts, different option order/distractor shifts so the post
-// test isn't a verbatim repeat.
-export function buildAssessment(card: ContentCard, variant: 0 | 1): AssessmentQuestion[] {
-  const seed = [...card.id].reduce((acc, c) => acc + c.charCodeAt(0), 0) + variant * 101;
-  const facts = card.facts.length > 0 ? card.facts : [];
+const CLAIM_STEMS: Array<(title: string) => string> = [
+  (title) => `Which statement is correct for "${title}"?`,
+  () => 'According to the source, which of the following is true?',
+  () => 'Which detail does the source confirm?',
+  () => 'Pick the fact the source actually supports.',
+];
+
+// Post-test uses a different stem cycle + different distractor shifts so it is
+// not a verbatim repeat of the pre-test.
+const CLAIM_STEMS_POST: Array<(title: string) => string> = [
+  (title) => `Having studied "${title}", which statement is accurate?`,
+  () => 'Which claim is backed by the source material?',
+  () => 'Which of these matches what the source records?',
+  () => 'Choose the statement the source verifies.',
+];
+
+function shortClause(claim: string, year: number | null): string {
+  if (year !== null) {
+    const upTo = claim.indexOf(String(year));
+    const head = upTo > 0 ? claim.slice(0, upTo) : claim;
+    return head.trim().replace(/[,;:]$/, '').slice(0, 70);
+  }
+  return claim.slice(0, 60);
+}
+
+function buildQuestionsFromSeeds(
+  seeds: Seed[],
+  opts: { idPrefix: string; title: string; topic: string; variant: 0 | 1; seedBase: number; count?: number },
+): AssessmentQuestion[] {
+  const count = opts.count ?? 10;
+  if (seeds.length === 0) return [];
+  const isPre = opts.variant === 0;
+  const stems = isPre ? CLAIM_STEMS : CLAIM_STEMS_POST;
+  const yearShift = isPre ? 7 : -9;
   const questions: AssessmentQuestion[] = [];
 
-  for (let i = 0; i < 10; i++) {
-    const fact = facts[i % Math.max(1, facts.length)];
-    if (!fact) break;
-    const others = facts.filter((_, j) => j !== i % facts.length);
-    const year = extractYearFromClaim(fact.claim);
-    const isPre = variant === 0;
+  for (let i = 0; i < count; i++) {
+    const seed = seeds[i % seeds.length];
+    const others = seeds.filter((s) => s !== seed);
+    const seedRand = opts.seedBase + i * 17 + opts.variant * 101;
+    const slot = i % 4;
 
-    let options: string[];
+    let question: string;
     let answer: string;
-    if (year !== null && others.length > 0) {
-      const otherYear = extractYearFromClaim(others[i % others.length].claim);
-      const shifted = year + (isPre ? (i % 2 === 0 ? 7 : -11) : (i % 2 === 0 ? -9 : 13));
-      answer = fact.claim;
-      options = seededShuffle([
-        fact.claim,
-        fact.claim.replace(String(year), String(shifted)),
-        otherYear !== null && otherYear !== year
-          ? others[i % others.length].claim
-          : fact.claim.replace(String(year), String(year + 21)),
-        `Not this one: ${others[0]?.claim || 'None of the above'}`,
-      ], seed + i);
+    let options: string[];
+
+    if (seed.year !== null && slot === 3 && others.length > 0) {
+      // Year-options variant: numeric distractors
+      const yearPool = [
+        seed.year,
+        ...others.map((o) => (o.year !== null ? o.year : (seed.year as number) + yearShift)),
+        (seed.year as number) + yearShift + 4,
+        (seed.year as number) - yearShift - 3,
+      ];
+      const uniqueYears = [...new Set(yearPool)].slice(0, 4);
+      while (uniqueYears.length < 4) uniqueYears.push((uniqueYears[0] as number) + uniqueYears.length * 6);
+      answer = String(seed.year);
+      options = seededShuffle(uniqueYears.map(String), seedRand);
+      question = `Which year does the source record for: "${shortClause(seed.claim, seed.year)}"?`;
     } else {
-      answer = fact.claim;
-      options = seededShuffle([
-        fact.claim,
-        `Not this one: ${others[i % Math.max(1, others.length)]?.claim || 'None of the above'}`,
-        `Unrelated to the source: ${fact.citation}`,
-        'None of the above',
-      ], seed + i);
+      // Claim-options variant with mutated distractor
+      answer = seed.claim;
+      const pool: string[] = [];
+      if (seed.year !== null) {
+        pool.push(seed.claim.replace(String(seed.year), String(seed.year + yearShift)));
+      }
+      for (const o of others.slice(0, 2)) pool.push(o.claim);
+      pool.push('None of the above');
+      let distractors = [...new Set(pool)].filter((p) => p !== answer).slice(0, 3);
+      let pad = 1;
+      while (distractors.length < 3 && others.length > 0) {
+        distractors.push(`Not this one: ${others[(i + pad) % others.length].claim}`);
+        pad++;
+      }
+      options = seededShuffle([answer, ...distractors], seedRand + 13);
+      question = stems[i % stems.length](opts.title);
+      if (seed.year !== null && slot === 2) {
+        question = `What does the source say happened in ${seed.year}?`;
+      }
     }
 
     questions.push({
-      id: `${card.id}-${variant === 0 ? 'pre' : 'post'}-q${i + 1}`,
-      question: `Which statement is correct for "${card.title}"?`,
+      id: `${opts.idPrefix}-q${i + 1}`,
+      question,
       options,
       answerIndex: options.indexOf(answer),
-      citation: fact.citation,
+      citation: seed.citation,
+      explanation: `Correct: "${seed.claim}" — recorded in the source (${seed.citation}).`,
+      topic: opts.topic,
+      source: seed.claim,
     });
   }
   return questions;
+}
+
+// Rich deterministic pre/post pair for a content card
+export function buildAssessment(card: ContentCard, variant: 0 | 1): AssessmentQuestion[] {
+  return buildQuestionsFromSeeds(seedsFromCard(card), {
+    idPrefix: `${card.id}-${variant === 0 ? 'pre' : 'post'}`,
+    title: card.title,
+    topic: card.topic,
+    variant,
+    seedBase: hashText(card.id),
+  });
+}
+
+// ---------- Gemini generation for custom content ----------
+
+const CUSTOM_PROMPT = `You are an assessment writer. Given SOURCE TEXT, write 20 multiple-choice questions: the first 10 are a PRE-TEST (baseline check) and the last 10 are a POST-TEST on the same material with different stems and option order.
+Return ONLY a JSON array of 20 items: {"question": string, "options": [4 strings], "answer": string (must be supported by the source), "explanation": string (why the answer is correct), "source": string (the supporting sentence from the source text)}.`;
+
+async function generateGeminiPair(
+  text: string,
+  topic: string,
+): Promise<{ pre: AssessmentQuestion[]; post: AssessmentQuestion[] } | null> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `${CUSTOM_PROMPT}\n\nSOURCE TEXT:\n${text}` }] }],
+          generationConfig: { temperature: 0.7, responseMimeType: 'application/json' },
+        }),
+      },
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const raw: string | undefined = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Array<{
+      question?: string;
+      options?: string[];
+      answer?: string;
+      explanation?: string;
+      source?: string;
+    }>;
+    if (!Array.isArray(parsed)) return null;
+    const valid = parsed
+      .filter((p) => p.question && Array.isArray(p.options) && p.options.length >= 2 && p.answer && p.explanation)
+      .slice(0, 20);
+    if (valid.length < 20) return null;
+    const toQuestion = (p: (typeof valid)[number], i: number, prefix: string): AssessmentQuestion => ({
+      id: `custom-${prefix}-q${i + 1}`,
+      question: String(p.question),
+      options: p.options!.map(String).slice(0, 4),
+      answerIndex: p.options!.map(String).indexOf(String(p.answer)),
+      citation: String(p.source || 'Source text'),
+      explanation: String(p.explanation),
+      topic: topic || 'Custom',
+      source: String(p.source || text.slice(0, 120)),
+    });
+    const fixIndex = (q: AssessmentQuestion): AssessmentQuestion =>
+      q.answerIndex < 0 ? { ...q, answerIndex: 0 } : q;
+    return {
+      pre: valid.slice(0, 10).map((p, i) => fixIndex(toQuestion(p, i, 'pre'))),
+      post: valid.slice(10, 20).map((p, i) => fixIndex(toQuestion(p, i, 'post'))),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// ---------- Public: custom content pre/post generation ----------
+
+export async function buildAssessmentPair(
+  text: string,
+  topic: string,
+): Promise<{ pre: AssessmentQuestion[]; post: AssessmentQuestion[] }> {
+  const trimmed = text.trim();
+  if (!trimmed) return { pre: [], post: [] };
+  if (isGeminiConfigured()) {
+    const gemini = await generateGeminiPair(trimmed, topic);
+    if (gemini) return gemini;
+  }
+  const seeds = seedsFromText(trimmed, 'Source passage');
+  if (seeds.length === 0) return { pre: [], post: [] };
+  const title = topic.trim() || 'Custom Content';
+  const cleanTopic = topic.trim() || 'Custom';
+  const seedBase = hashText(trimmed.slice(0, 64));
+  return {
+    pre: buildQuestionsFromSeeds(seeds, {
+      idPrefix: 'custom-pre', title, topic: cleanTopic, variant: 0, seedBase,
+    }),
+    post: buildQuestionsFromSeeds(seeds, {
+      idPrefix: 'custom-post', title, topic: cleanTopic, variant: 1, seedBase,
+    }),
+  };
 }
 
 // ---------- Persistence ----------
