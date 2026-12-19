@@ -272,7 +272,7 @@ function GainTab({ cards, attempts, gains, cohort, onSeed, seeding, onAttemptSav
         </div>
         <p className="text-[11px] text-muted mb-2">Taken before studying. Establishes what the learner already knows.</p>
         <div className="space-y-2">
-          {cards.slice(0, 3).map((c) => (
+          {cards.map((c) => (
             <div key={c.id} className="flex items-center gap-2">
               <p className="text-xs flex-1 min-w-0 truncate" style={{ color: 'var(--color-text)' }}>{c.title}</p>
               <button
@@ -295,7 +295,7 @@ function GainTab({ cards, attempts, gains, cohort, onSeed, seeding, onAttemptSav
         </div>
         <p className="text-[11px] text-muted mb-2">Taken after studying. Compared against the baseline to compute learning gain and insights.</p>
         <div className="space-y-2">
-          {cards.slice(0, 3).map((c) => (
+          {cards.map((c) => (
             <div key={c.id} className="flex items-center gap-2">
               <p className="text-xs flex-1 min-w-0 truncate" style={{ color: 'var(--color-text)' }}>{c.title}</p>
               <button
