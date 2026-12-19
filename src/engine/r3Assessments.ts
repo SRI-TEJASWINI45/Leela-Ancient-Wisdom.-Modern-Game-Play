@@ -393,9 +393,9 @@ export async function saveAttempt(
 // ---------- Demo cohort (synthetic, no PII) ----------
 
 export const DEMO_LEARNERS = [
-  'Demo Learner 01', 'Demo Learner 02', 'Demo Learner 03', 'Demo Learner 04',
-  'Demo Learner 05', 'Demo Learner 06', 'Demo Learner 07', 'Demo Learner 08',
-  'Demo Learner 09', 'Demo Learner 10', 'Demo Learner 11', 'Demo Learner 12',
+  'Ananya Rao', 'Rohan Verma', 'Meera Nair', 'Karthik Reddy',
+  'Divya Sharma', 'Aarav Kulkarni', 'Sneha Iyer', 'Vikram Das',
+  'Pooja Menon', 'Siddharth Joshi', 'Neha Gupta', 'Harsha Vardhan',
 ] as const;
 
 export function isDemoCohortSeeded(attempts: AssessmentAttempt[]): boolean {
@@ -497,7 +497,55 @@ export function buildScoresJson(gains: LearningGain[]): string {
   );
 }
 
-// ---------- Weak topics (sorted lowest avg first) ----------
+// ---------- Per-learner breakdown (strengths / missed / next step) ----------
+
+export interface LearnerBreakdown {
+  strengths: string[];
+  missed: string[];
+  nextStep: string;
+}
+
+// Derive a clean per-learner story from their attempts: which topics they
+// mastered (post >= 8 or strong gain), which they missed (post < 6), and a
+// one-line next step. Deterministic, no extra data needed.
+export function computeLearnerBreakdown(
+  attempts: AssessmentAttempt[],
+  learnerName: string,
+  cardTitles: Map<string, string>,
+): LearnerBreakdown {
+  const mine = attempts.filter((a) => a.learnerName === learnerName);
+  const strengths: string[] = [];
+  const missed: string[] = [];
+
+  const byCard = new Map<string, { pre: number | null; post: number | null }>();
+  for (const a of mine) {
+    if (!byCard.has(a.cardId)) byCard.set(a.cardId, { pre: null, post: null });
+    const e = byCard.get(a.cardId)!;
+    if (a.kind === 'pre') e.pre = Math.max(e.pre ?? 0, a.score);
+    else e.post = Math.max(e.post ?? 0, a.score);
+  }
+
+  for (const [cardId, scores] of byCard) {
+    const title = cardTitles.get(cardId) || cardId;
+    if (scores.post !== null && scores.post >= 8) {
+      strengths.push(title);
+    } else if (scores.post !== null && scores.post < 6) {
+      missed.push(title);
+    }
+  }
+
+  let nextStep: string;
+  if (missed.length > 0) {
+    nextStep = `Revisit "${missed[0]}" and re-take the post-test to close the gap.`;
+  } else if (strengths.length > 0 && byCard.size === strengths.length) {
+    nextStep = 'All topics mastered so far — move on to the next content card.';
+  } else if (strengths.length > 0) {
+    nextStep = `Solid on "${strengths[0]}" — polish the remaining topics before the next post-test.`;
+  } else {
+    nextStep = 'Take both pre and post tests on a card to unlock a personalised insight.';
+  }
+  return { strengths, missed, nextStep };
+}
 
 export interface TopicScore {
   cardId: string;

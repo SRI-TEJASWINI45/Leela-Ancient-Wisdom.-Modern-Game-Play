@@ -3,7 +3,7 @@ import { useAuth } from '@/context/AuthContext';
 import {
   buildAssessment, buildAssessmentPair, loadAttempts, saveAttempt, seedDemoCohort, isDemoCohortSeeded,
   isGeminiConfigured, computeGains, computeCohortStats, buildScoresCsv, buildScoresJson, computeWeakTopics,
-  DEMO_LEARNERS, type AssessmentAttempt, type AssessmentQuestion, type LearningGain, type TopicScore,
+  computeLearnerBreakdown, DEMO_LEARNERS, type AssessmentAttempt, type AssessmentQuestion, type LearningGain, type TopicScore,
 } from '@/engine/r3Assessments';
 import {
   loadTeacherCards, submitTeacherCard, setTeacherCardStatus, teacherCardToContentCard,
@@ -12,7 +12,7 @@ import {
 import type { ContentCard } from '@/engine/contentCards';
 import {
   ArrowLeft, GraduationCap, TrendingUp, ClipboardCheck, ShieldCheck, Download, Plus,
-  Check, X, Loader2, Users, FlaskConical, Clock3, Sparkles, Lightbulb, BookOpen, Target,
+  Check, X, Loader2, Users, FlaskConical, Clock3, Sparkles, Lightbulb, BookOpen, Target, ChevronRight,
 } from 'lucide-react';
 
 interface R3AdminScreenProps {
@@ -141,6 +141,18 @@ function GainTab({ cards, attempts, gains, cohort, onSeed, seeding, onAttemptSav
 }) {
   const { profile } = useAuth();
   const [runner, setRunner] = useState<RunnerSpec | null>(null);
+  const [expandedLearners, setExpandedLearners] = useState<Set<string>>(new Set());
+
+  const toggleLearner = (key: string) => {
+    setExpandedLearners((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  const cardTitles = useMemo(() => new Map(cards.map((c) => [c.id, c.title] as const)), [cards]);
+  const demoNames = useMemo(() => new Set<string>(DEMO_LEARNERS), []);
   const [customText, setCustomText] = useState('');
   const [customTopic, setCustomTopic] = useState('');
   const [customBusy, setCustomBusy] = useState(false);
@@ -382,17 +394,68 @@ function GainTab({ cards, attempts, gains, cohort, onSeed, seeding, onAttemptSav
         </div>
         <div className="space-y-1.5">
           {gains.length === 0 && <p className="text-xs text-muted">No attempts yet — seed the demo cohort or take a test.</p>}
-          {gains.map((g) => (
-            <div key={`${g.learnerName}|${g.cardId}`} className="flex items-center gap-2 text-xs">
-              <p className="flex-1 min-w-0 truncate" style={{ color: 'var(--color-text)' }}>{g.learnerName}</p>
-              <p className="flex-shrink-0 text-muted">{g.preScore ?? '—'} → {g.postScore ?? '—'}</p>
-              <p className="flex-shrink-0 w-10 text-right font-semibold"
-                style={{ color: g.gain > 0 ? 'var(--color-success, #4dbf8a)' : g.gain < 0 ? 'var(--color-error, #e85d5d)' : 'var(--color-text-muted)' }}>
-                {g.gain > 0 ? '+' : ''}{g.gain}
-              </p>
-              <p className="flex-shrink-0 w-12 text-right text-muted">{g.gainPercent}%</p>
-            </div>
-          ))}
+          {gains.map((g) => {
+            const expanded = expandedLearners.has(`${g.learnerName}|${g.cardId}`);
+            const breakdown = computeLearnerBreakdown(attempts, g.learnerName, cardTitles);
+            const isDemo = demoNames.has(g.learnerName);
+            return (
+              <div key={`${g.learnerName}|${g.cardId}`} className="surface-alt rounded-lg overflow-hidden">
+                <button
+                  onClick={() => toggleLearner(`${g.learnerName}|${g.cardId}`)}
+                  className="w-full flex items-center gap-2 text-xs px-3 py-2.5 text-left"
+                >
+                  <span className="flex-shrink-0 transition-transform" style={{ transform: expanded ? 'rotate(90deg)' : 'none' }}>
+                    <ChevronRight size={13} className="text-muted" />
+                  </span>
+                  <p className="flex-1 min-w-0 truncate" style={{ color: 'var(--color-text)' }}>
+                    {g.learnerName}
+                    {isDemo && (
+                      <span className="ml-1.5 px-1 py-0.5 rounded text-[8px] font-bold uppercase align-middle"
+                        style={{ background: 'var(--color-surface)', color: 'var(--color-text-muted)' }}>
+                        Demo
+                      </span>
+                    )}
+                  </p>
+                  <p className="flex-shrink-0 text-muted">{g.preScore ?? '—'} → {g.postScore ?? '—'}</p>
+                  <p className="flex-shrink-0 w-10 text-right font-semibold"
+                    style={{ color: g.gain > 0 ? 'var(--color-success, #4dbf8a)' : g.gain < 0 ? 'var(--color-error, #e85d5d)' : 'var(--color-text-muted)' }}>
+                    {g.gain > 0 ? '+' : ''}{g.gain}
+                  </p>
+                  <p className="flex-shrink-0 w-12 text-right text-muted">{g.gainPercent}%</p>
+                </button>
+                {expanded && (
+                  <div className="px-3 pb-3 pt-1 space-y-2 animate-fade-in-up" style={{ borderTop: '1px solid var(--color-border)' }}>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] pt-2">
+                      <span className="text-muted">Pre: <strong style={{ color: 'var(--color-text)' }}>{g.preScore ?? '—'}/10</strong></span>
+                      <span className="text-muted">Post: <strong style={{ color: 'var(--color-text)' }}>{g.postScore ?? '—'}/10</strong></span>
+                      <span className="text-muted">Gain: <strong style={{ color: g.gain > 0 ? '#4dbf8a' : g.gain < 0 ? '#e85d5d' : 'var(--color-text)' }}>{g.gain > 0 ? '+' : ''}{g.gain}</strong></span>
+                      <span className="text-muted">Gain %: <strong style={{ color: 'var(--color-text)' }}>{g.gainPercent}%</strong></span>
+                    </div>
+                    <div className="text-[11px] space-y-1">
+                      <p className="flex items-start gap-1.5">
+                        <Check size={11} className="mt-0.5 flex-shrink-0" style={{ color: '#4dbf8a' }} />
+                        <span className="text-muted">
+                          <strong style={{ color: 'var(--color-text)' }}>Mastered:</strong>{' '}
+                          {breakdown.strengths.length > 0 ? breakdown.strengths.join(', ') : 'No topic at 8+/10 yet'}
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-1.5">
+                        <X size={11} className="mt-0.5 flex-shrink-0" style={{ color: '#e85d5d' }} />
+                        <span className="text-muted">
+                          <strong style={{ color: 'var(--color-text)' }}>Missed:</strong>{' '}
+                          {breakdown.missed.length > 0 ? breakdown.missed.join(', ') : 'Nothing below 6/10'}
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-1.5">
+                        <Target size={11} className="mt-0.5 flex-shrink-0" style={{ color: '#e8b04d' }} />
+                        <span className="text-muted"><strong style={{ color: 'var(--color-text)' }}>Next step:</strong> {breakdown.nextStep}</span>
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
