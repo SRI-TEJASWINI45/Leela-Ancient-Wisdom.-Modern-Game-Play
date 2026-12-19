@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { runBatchAudit, isGeminiConfigured, type BatchAudit } from '@/engine/r2FactChecker';
+import { guardedRunBatchAudit } from '@/security/actionGuards';
 import { fallbackCards } from '@/engine/contentCards';
 import {
   ArrowLeft,
@@ -38,7 +39,12 @@ export default function R2Lab({ onBack }: R2LabProps) {
   const geminiOn = isGeminiConfigured();
 
   const handleRun = async () => {
-    if (!sourceText.trim() || run.status === 'running') return;
+    if (run.status === 'running') return;
+    const guard = guardedRunBatchAudit(sourceText);
+    if (!guard.allowed) {
+      setRun({ status: 'error', message: `${guard.status} — ${guard.error === 'Too Many Requests' ? 'Too many audits in a row. Wait a minute and try again.' : 'Source text must be non-empty and under 20,000 characters.'}` });
+      return;
+    }
     setRun({ status: 'running' });
     try {
       const audit = await runBatchAudit(sourceText, 50);
@@ -134,8 +140,10 @@ export default function R2Lab({ onBack }: R2LabProps) {
       </div>
 
       {run.status === 'error' && (
-        <div className="surface p-4 mb-4" style={{ borderColor: 'var(--color-error)' }}>
-          <p className="text-sm" style={{ color: 'var(--color-error)' }}>{run.message}</p>
+        <div className="surface p-4 mb-4" style={{ border: `1px solid ${run.message.startsWith('400') || run.message.startsWith('429') ? 'var(--color-warning, #e8b04d)' : 'var(--color-error)'}` }}>
+          <p className="text-sm font-semibold" style={{ color: run.message.startsWith('400') || run.message.startsWith('429') ? 'var(--color-warning, #e8b04d)' : 'var(--color-error)' }}>
+            {run.message}
+          </p>
         </div>
       )}
 

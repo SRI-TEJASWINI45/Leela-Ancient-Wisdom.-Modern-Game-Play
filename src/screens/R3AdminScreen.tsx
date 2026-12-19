@@ -10,6 +10,9 @@ import {
   loadAuditLog, type TeacherCard, type TeacherCardStatus, type AuditEntry,
 } from '@/engine/r3ContentAdmin';
 import { demoLogin, getLocalSession, isTeacher, requireRole, type Role } from '@/security/rbac';
+import {
+  guardedSubmitTeacherCard, guardedSetTeacherCardStatus, guardedLoadAuditLog,
+} from '@/security/actionGuards';
 import type { ContentCard } from '@/engine/contentCards';
 import {
   ArrowLeft, GraduationCap, TrendingUp, ClipboardCheck, ShieldCheck, Download, Plus,
@@ -512,11 +515,25 @@ function QueueTab({ cards, role, actor, onSelectRole, onRefresh }: {
   const [source, setSource] = useState('');
   const [claims, setClaims] = useState('');
   const [busy, setBusy] = useState(false);
-  const [denied, setDenied] = useState(false);
+  const [denied, setDenied] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const canApprove = isTeacher(role);
 
   const handleSubmit = async () => {
-    if (!title.trim() || busy) return;
+    if (busy) return;
+    setSubmitError(null);
+    const guard = guardedSubmitTeacherCard({ title, topic, sourceText: source, facts: claims.split('\n').map((line) => {
+      const [claim, citation] = line.split('|').map((s) => s.trim());
+      return { claim: claim || '', citation: citation || title };
+    }) });
+    if (!guard.allowed) {
+      setSubmitError(
+        guard.status === 429
+          ? '429 — Too Many Requests: wait a minute before submitting again.'
+          : '400 — Invalid input: title is required (max 200 chars); each fact needs a claim (max 500 chars, 100 facts max).'
+      );
+      return;
+    }
     setBusy(true);
     const facts = claims
       .split('\n')
@@ -532,12 +549,23 @@ function QueueTab({ cards, role, actor, onSelectRole, onRefresh }: {
   };
 
   const act = async (id: string, status: TeacherCardStatus) => {
-    const res = await setTeacherCardStatus(id, status, role, actor);
-    if (!res.allowed) {
-      setDenied(true);
+    const pre = guardedSetTeacherCardStatus(id, status, role);
+    if (!pre.allowed) {
+      setDenied(
+        pre.status === 429
+          ? '429 — Too Many Requests: too many reviews in a minute.'
+          : pre.status === 403
+            ? '403 — Forbidden: only teacher or content_admin can approve or reject content.'
+            : '400 — Invalid input.'
+      );
       return;
     }
-    setDenied(false);
+    const res = await setTeacherCardStatus(id, status, role, actor);
+    if (!res.allowed) {
+      setDenied(`${res.status ?? 403} — ${res.error ?? 'Forbidden'}`);
+      return;
+    }
+    setDenied(null);
     onRefresh();
   };
 
@@ -609,7 +637,7 @@ function QueueTab({ cards, role, actor, onSelectRole, onRefresh }: {
           />
           <button
             onClick={handleSubmit}
-            disabled={!title.trim() || busy}
+            disabled={busy}
             className="btn-primary w-full justify-center text-sm disabled:opacity-50"
           >
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
@@ -668,11 +696,14 @@ function QueueTab({ cards, role, actor, onSelectRole, onRefresh }: {
           })}
         </div>
       </div>
+      {submitError && (
+        <div className="surface p-3" style={{ border: '1px solid var(--color-warning, #e8b04d)' }}>
+          <p className="text-xs font-semibold" style={{ color: 'var(--color-warning, #e8b04d)' }}>{submitError}</p>
+        </div>
+      )}
       {denied && (
         <div className="surface p-3" style={{ border: '1px solid var(--color-error, #e85d5d)' }}>
-          <p className="text-xs font-semibold" style={{ color: 'var(--color-error, #e85d5d)' }}>
-            403 Forbidden — your role cannot approve or reject content.
-          </p>
+          <p className="text-xs font-semibold" style={{ color: 'var(--color-error, #e85d5d)' }}>{denied}</p>
         </div>
       )}
     </div>
@@ -683,9 +714,17 @@ function QueueTab({ cards, role, actor, onSelectRole, onRefresh }: {
 
 function AuditTab({ role }: { role: Role }) {
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
+    const pre = guardedLoadAuditLog(role);
+    if (!pre.allowed) {
+      setEntries(null);
+      setNotice(pre.status === 429 ? '429 — Too Many Requests: slow down and retry in a minute.' : null);
+      return;
+    }
+    setNotice(null);
     void loadAuditLog(role).then((res) => {
       if (alive) setEntries(res.allowed ? res.entries : null);
     });
@@ -719,7 +758,12 @@ function AuditTab({ role }: { role: Role }) {
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">Audit Log — content_admin</p>
       </div>
       <div className="space-y-2">
-        {entries === null && <p className="text-xs text-muted">Loading…</p>}
+        {notice && (
+          <div className="surface-alt rounded-lg px-3 py-2">
+            <p className="text-xs font-semibold" style={{ color: 'var(--color-warning, #e8b04d)' }}>{notice}</p>
+          </div>
+        )}
+        {entries === null && !notice && <p className="text-xs text-muted">Loading…</p>}
         {entries !== null && entries.length === 0 && (
           <p className="text-xs text-muted">No audit activity yet — approve or reject a card as teacher/content_admin.</p>
         )}

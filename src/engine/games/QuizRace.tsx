@@ -2,8 +2,9 @@ import { useState, useEffect, useMemo } from 'react';
 import type { ContentCard } from '@/engine/contentCards';
 import { buildQuiz, type QuizItem } from '@/engine/cardToGames';
 import { loadElo, recordEloAnswer, difficultyForElo, DEFAULT_ELO, type EloState } from '@/engine/eloEngine';
+import { guardedRecordEloAnswer, guardedSimulate, type Difficulty } from '@/security/actionGuards';
 import { useAuth } from '@/context/AuthContext';
-import { Timer, Zap, Check, X, ArrowRight, RotateCcw, Gauge, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { Timer, Zap, Check, X, ArrowRight, RotateCcw, Gauge, TrendingUp, TrendingDown, Minus, ShieldAlert } from 'lucide-react';
 
 interface QuizRaceProps {
   card: ContentCard;
@@ -26,6 +27,7 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
   const [done, setDone] = useState(false);
   const [elo, setElo] = useState<EloState | null>(null);
   const [stepNote, setStepNote] = useState<'up' | 'down' | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -48,7 +50,13 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
   };
 
   const applyAnswer = async (isRight: boolean) => {
-    const res = await recordEloAnswer(userId, isRight, difficultyForElo(elo?.eloRating ?? DEFAULT_ELO));
+    const difficulty: Difficulty = difficultyForElo(elo?.eloRating ?? DEFAULT_ELO);
+    const guard = guardedRecordEloAnswer(isRight, difficulty);
+    if (!guard.allowed) {
+      setBanner(`${guard.status} — ${guard.error}: too many answers too fast. Try again shortly.`);
+      return;
+    }
+    const res = await recordEloAnswer(userId, isRight, difficulty);
     setElo(res);
     if (res.stepped) {
       setStepNote(res.stepped);
@@ -58,6 +66,11 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
 
   const simulate = async (isRight: boolean) => {
     if (picked !== null || done) return;
+    const guard = guardedSimulate();
+    if (!guard.allowed) {
+      setBanner(`${guard.status} — ${guard.error}: demo simulations are limited. Wait a minute and try again.`);
+      return;
+    }
     let last: Awaited<ReturnType<typeof recordEloAnswer>> = elo
       ? { ...elo, stepped: null }
       : { eloRating: DEFAULT_ELO, rightStreak: 0, wrongStreak: 0, stepped: null };
@@ -149,6 +162,17 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
           {qi + 1}/{questions.length}
         </div>
       </div>
+
+      {/* Guard banner (400/403/429) */}
+      {banner && (
+        <div className="surface px-3 py-2 flex items-center gap-2" style={{ border: '1px solid var(--color-warning, #e8b04d)' }}>
+          <ShieldAlert size={14} className="flex-shrink-0" style={{ color: 'var(--color-warning, #e8b04d)' }} />
+          <p className="text-xs flex-1 min-w-0" style={{ color: 'var(--color-text)' }}>{banner}</p>
+          <button onClick={() => setBanner(null)} className="flex-shrink-0 text-[10px] font-semibold" style={{ color: 'var(--color-text-muted)' }}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Adaptive difficulty badge */}
       {elo && (
