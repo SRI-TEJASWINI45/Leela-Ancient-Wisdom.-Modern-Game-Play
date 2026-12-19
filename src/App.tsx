@@ -28,8 +28,9 @@ const R1Hub = lazy(() => import('@/screens/R1Hub'));
 const R2Lab = lazy(() => import('@/screens/R2Lab'));
 const R3AdminScreen = lazy(() => import('@/screens/R3AdminScreen'));
 const SourcePreview = lazy(() => import('@/screens/SourcePreview'));
+const CustomCardStudio = lazy(() => import('@/screens/CustomCardStudio'));
 
-export type Page = 'games' | 'mitra' | 'subjects' | 'profile' | 'leaderboard' | 'leagues' | 'combat-arena' | 'mahabharat' | 'quran' | 'bible' | 'discover' | 'r1-hub' | 'r2-lab' | 'r3-gain' | 'source-preview';
+export type Page = 'games' | 'mitra' | 'subjects' | 'profile' | 'leaderboard' | 'leagues' | 'combat-arena' | 'mahabharat' | 'quran' | 'bible' | 'discover' | 'r1-hub' | 'r2-lab' | 'r3-gain' | 'source-preview' | 'custom-studio';
 
 function AppContent() {
   const { session, profile, loading } = useAuth();
@@ -198,6 +199,16 @@ function AppContent() {
           </div>
         }>
           <SourcePreview onBack={() => setPage('games')} />
+        </Suspense>
+      )}
+
+      {page === 'custom-studio' && (
+        <Suspense fallback={
+          <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center">
+            <div className="w-12 h-12 rounded-full animate-spin" style={{ borderTop: '2px solid var(--color-primary)' }} />
+          </div>
+        }>
+          <CustomCardStudio onBack={() => setPage('games')} />
         </Suspense>
       )}
 
