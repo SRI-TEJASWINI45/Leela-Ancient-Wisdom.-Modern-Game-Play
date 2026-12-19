@@ -14,6 +14,10 @@ interface QuizRaceProps {
 
 const ROUND_SECONDS = 20;
 
+// Item difficulty cycles deterministically over the card's fact order; a streak
+// step reorders remaining questions so the NEXT item matches the new band.
+const ITEM_DIFFICULTY: Difficulty[] = ['easy', 'medium', 'hard'];
+
 export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
   const { profile } = useAuth();
   const userId = profile?.id || null;
@@ -29,6 +33,13 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
   const [stepNote, setStepNote] = useState<'up' | 'down' | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
 
+  const itemDifficulty = useMemo(() => {
+    const m = new Map<string, Difficulty>();
+    buildQuiz(card).forEach((q, i) => m.set(q.id, ITEM_DIFFICULTY[i % 3]));
+    return m;
+  }, [card]);
+  const diffOf = (id: string): Difficulty => itemDifficulty.get(id) ?? 'medium';
+
   useEffect(() => {
     let live = true;
     loadElo(userId).then((e) => { if (live) setElo(e); });
@@ -37,13 +48,22 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
 
   const q: QuizItem | undefined = questions[qi];
 
-  // On a difficulty step, re-select upcoming questions so the shift is felt
-  const reshuffleRemaining = (from: number) => {
+  // On a difficulty step, reorder upcoming questions to match the new band:
+  // stepped down → easiest next; stepped up → hardest next; otherwise shuffle.
+  const reshuffleRemaining = (from: number, dir?: 'up' | 'down') => {
     setQuestions((prev) => {
       const rest = prev.slice(from);
-      for (let i = rest.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [rest[i], rest[j]] = [rest[j], rest[i]];
+      if (dir === 'down' || dir === 'up') {
+        const rank: Record<Difficulty, number> = { easy: 0, medium: 1, hard: 2 };
+        rest.sort((a, b) => {
+          const d = rank[diffOf(a.id)] - rank[diffOf(b.id)];
+          return dir === 'down' ? d : -d;
+        });
+      } else {
+        for (let i = rest.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [rest[i], rest[j]] = [rest[j], rest[i]];
+        }
       }
       return [...prev.slice(0, from), ...rest];
     });
@@ -60,7 +80,7 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
     setElo(res);
     if (res.stepped) {
       setStepNote(res.stepped);
-      reshuffleRemaining(qi + 1);
+      reshuffleRemaining(qi + 1, res.stepped);
     }
   };
 
@@ -80,7 +100,7 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
     setElo(last);
     if (last.stepped) {
       setStepNote(last.stepped);
-      reshuffleRemaining(qi + 1);
+      reshuffleRemaining(qi + 1, last.stepped);
     }
   };
 
@@ -197,7 +217,7 @@ export default function QuizRace({ card, onExit, onFinish }: QuizRaceProps) {
       {stepNote && (
         <p className="text-xs text-center animate-fade-in-up"
           style={{ color: stepNote === 'up' ? '#4dbf8a' : '#e85d5d' }}>
-          {stepNote === 'up' ? 'Difficulty stepped up — questions reshuffled' : 'Difficulty stepped down — questions reshuffled'}
+          {stepNote === 'up' ? 'Difficulty stepped up — harder questions next' : 'Difficulty stepped down — easier questions next'}
         </p>
       )}
 
