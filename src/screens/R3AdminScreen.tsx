@@ -239,10 +239,11 @@ function GainTab({ cards, attempts, gains, cohort, onSeed, seeding }: {
             <div key={`${g.learnerName}|${g.cardId}`} className="flex items-center gap-2 text-xs">
               <p className="flex-1 min-w-0 truncate" style={{ color: 'var(--color-text)' }}>{g.learnerName}</p>
               <p className="flex-shrink-0 text-muted">{g.preScore ?? '—'} → {g.postScore ?? '—'}</p>
-              <p className="flex-shrink-0 w-14 text-right font-semibold"
+              <p className="flex-shrink-0 w-10 text-right font-semibold"
                 style={{ color: g.gain > 0 ? 'var(--color-success, #4dbf8a)' : g.gain < 0 ? 'var(--color-error, #e85d5d)' : 'var(--color-text-muted)' }}>
                 {g.gain > 0 ? '+' : ''}{g.gain}
               </p>
+              <p className="flex-shrink-0 w-12 text-right text-muted">{g.gainPercent}%</p>
             </div>
           ))}
         </div>
