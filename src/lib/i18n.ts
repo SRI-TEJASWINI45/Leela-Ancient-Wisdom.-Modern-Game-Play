@@ -164,9 +164,6 @@ export interface TranslationKey {
   audit403: string;
   audit429: string;
   auditInvalid: string;
-  // R2 Lab banners
-  r2Banner400: string;
-  r2Banner429: string;
 }
 
 export const translations: Record<Language, TranslationKey> = {
@@ -320,8 +317,6 @@ export const translations: Record<Language, TranslationKey> = {
     audit403: '403 Forbidden — only Content Admin can record manual audit entries.',
     audit429: '429 Too Many Requests — wait a minute before adding another entry.',
     auditInvalid: 'Invalid input — check the required fields and length limits.',
-    r2Banner400: 'Source text must be non-empty and under 20,000 characters.',
-    r2Banner429: 'Too many audits in a row. Wait a minute and try again.',
   },
   te: {
     games: 'ఆటలు',
@@ -473,8 +468,6 @@ export const translations: Record<Language, TranslationKey> = {
     audit403: '403 నిషేధం — కంటెంట్ అడ్మిన్ మాత్రమే మాన్యువల్ ఆడిట్ ఎంట్రీలు నమోదు చేయగలరు.',
     audit429: '429 ఎక్కువ అభ్యర్థనలు — మరో ఎంట్రీ ముందు ఒక నిమిషం వేచి ఉండండి.',
     auditInvalid: 'తప్పు ఇన్‌పుట్ — అవసరమైన ఫీల్డ్‌లు మరియు పొడవు పరిమితులను తనిఖీ చేయండి.',
-    r2Banner400: 'మూల వచనం ఖాళీగా ఉండకూడదు మరియు 20,000 అక్షరాల కంటే తక్కువగా ఉండాలి.',
-    r2Banner429: 'వరుసగా ఎక్కువ ఆడిట్‌లు. ఒక నిమిషం వేచి మళ్లీ ప్రయత్నించండి.',
   },
   hi: {
     games: 'खेल',
@@ -610,8 +603,6 @@ export const translations: Record<Language, TranslationKey> = {
     audit403: '403 निषिद्ध — केवल कंटेंट एडमिन ही मैन्युअल ऑडिट प्रविष्टियाँ दर्ज कर सकते हैं।',
     audit429: '429 बहुत अधिक अनुरोध — अगली प्रविष्टि से पहले एक मिनट प्रतीक्षा करें।',
     auditInvalid: 'अमान्य इनपुट — आवश्यक फ़ील्ड और लंबाई सीमाएँ जाँचें।',
-    r2Banner400: 'स्रोत पाठ खाली नहीं होना चाहिए और 20,000 अक्षरों से कम होना चाहिए।',
-    r2Banner429: 'लगातार बहुत अधिक ऑडिट। एक मिनट प्रतीक्षा करें और पुनः प्रयास करें।',
     // Keys not yet translated — English fallback via getTranslation
     heroDescription: '',
     fusionAnimeDesc: '',
