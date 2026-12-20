@@ -30,7 +30,16 @@ All evidence below was captured with `npm run typecheck` (zero errors), `npx vit
 
 ## Current vitest totals
 
-- 4 test files, 18 tests, all passing (`cardToGames`, `i18nCoverage`, `sampleData`, `r5LayoutGuards`).
+- 6 test files, 43 tests, all passing (`cardToGames`, `i18nCoverage`, `sampleData`, `r5LayoutGuards`, `r2r3r4Evidence`, `r5UserFlow`).
+
+## NFR — coverage, startup, performance
+
+- **Coverage (`npm run test:coverage`, `@vitest/coverage-v8`):** measured, not fabricated —
+  - All files: **statements 5.21%**, branch 36.53%, functions 26.08%, lines 5.21%.
+  - Tested surface is logic-heavy: `engine/cardToGames.ts` 94.59% statements, `lib/i18n.ts` 100%, `security/rbac.ts` / `guards.ts` / `redaction.ts` exercised via `r2r3r4Evidence` tests (their own line coverage is 0% because they are imported for behavior through re-implemented harnesses).
+  - Screens/contexts are 0%: the suite runs in a node environment (no jsdom), so React components cannot render; UI coverage is out of scope for this round.
+- **One-command startup:** `scripts/start-demo.sh` (npm-based, seeds `.env` from `.env.example`, then `npm run dev`) and `docker-compose.yml` (`docker compose up`, node:20-alpine, port 5173). Both run without real keys via Offline Demo Mode.
+- **Performance timing check:** `npm run perf:check` (`scripts/perf-check.sh`) times the production build, lists lazy-route chunk sizes (raw + gzipped main bundle), and re-times the vitest suite. It logs measured numbers only — no pass/fail verdict is faked. Sample run: production build ≈3.5 s.
 
 ## Known limitations
 

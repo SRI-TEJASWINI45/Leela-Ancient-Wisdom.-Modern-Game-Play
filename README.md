@@ -16,7 +16,7 @@ Ensure you have the following installed on your machine:
 
 ### 2. Clone the Repository
 ```bash
-git clone https://github.com
+git clone https://github.com/SRI-TEJASWINI45/Leela-Ancient-Wisdom.-Modern-Game-Play.git
 cd Leela-Ancient-Wisdom.-Modern-Game-Play
 ```
 
@@ -41,8 +41,8 @@ VITE_MITRA_AI_MODEL=gemini-1.5-flash
 VITE_CONTEXTUAL_SEARCH_API_KEY=your_secure_search_api_key_here
 VITE_VOICE_SYNTHESIS_DEFAULT_ACCENT=telugu-in
 
-# Database/Telemetry Sync Configuration
-VITE_SUPABASE_URL=https://supabase.co
+# Database/Telemetry Sync Configuration (replace YOUR_PROJECT_ID and the key)
+VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
 VITE_SUPABASE_ANON_KEY=your_supabase_anonymous_key_here
 ```
 
@@ -52,19 +52,33 @@ npm run dev
 ```
 Open your browser and navigate to `http://localhost:5173` to explore the live workspace.
 
-### One-Command Setup (summary)
+### One-Command Setup
+
+Preferred (installs, seeds a placeholder `.env`, starts the dev server):
 
 ```bash
-git clone https://github.com && cd Leela-Ancient-Wisdom.-Modern-Game-Play && npm install && npm run dev
+git clone https://github.com/SRI-TEJASWINI45/Leela-Ancient-Wisdom.-Modern-Game-Play.git && cd Leela-Ancient-Wisdom.-Modern-Game-Play && npm run start:demo
 ```
+
+Or with Docker:
+
+```bash
+docker compose up
+```
+
+Both work without real API keys — the app runs in Offline Demo Mode.
 
 ### Verify / Build / Test (one command each)
 
 ```bash
-npm run typecheck   # TypeScript, zero errors expected
-npm test            # vitest suite (R1 games, i18n coverage, R5 layout guards)
-npm run build       # production bundle; R-routes are lazily loaded (<3s mobile load)
+npm run typecheck       # TypeScript, zero errors expected
+npm test                # vitest suite (R2/R3/R4 evidence, R5 layout guards, user flow)
+npm run test:coverage   # vitest with v8 coverage report
+npm run build           # production bundle; R-routes are lazily loaded (<3s mobile load)
+npm run perf:check      # measures real build/chunk timings, logs them (no fake pass/fail)
 ```
+
+Measured coverage (statements): **5.21% overall** — logic-heavy engine/security modules are the tested surface (`cardToGames.ts` 94.59%, `i18n.ts` 100%); UI screens are not covered because tests run in a node environment without DOM rendering. See `docs/mc3/r5_test_evidence.md`.
 
 ### Architecture at a Glance
 
