@@ -7,14 +7,34 @@ interface AuthContextValue {
   session: Session | null;
   profile: Profile | null;
   loading: boolean;
-  signUp: (email: string, password: string, displayName: string, role: Role) => Promise<{ error: string | null }>;
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signUp: (email: string, password: string, displayName: string, role: Role) => Promise<{ error: string | null; networkFailure: boolean }>;
+  signIn: (email: string, password: string) => Promise<{ error: string | null; networkFailure: boolean }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<{ error: string | null }>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+const TIMEOUT_MS = 12_000;
+
+// Abort a hanging auth call so users see a friendly banner instead of a
+// spinner (or a raw "Failed to fetch") when the network drops.
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Request timed out')), TIMEOUT_MS);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (reason) => { clearTimeout(timer); reject(reason); },
+    );
+  });
+}
+
+// Classify network/CORS/DNS failures (offer offline demo) vs real auth errors
+// (wrong password etc. — stay as an error banner).
+function isNetworkFailure(message: string): boolean {
+  return /failed to fetch|networkerror|fetch failed|load failed|timeout|aborted|dns|cors/i.test(message);
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -78,14 +98,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUp = async (email: string, password: string, displayName: string, role: Role) => {
-    const { data, error } = await supabase.auth.signUp({
+    try {
+    const { data, error } = await withTimeout(supabase.auth.signUp({
       email,
       password,
       options: {
         data: { role },
       },
-    });
-    if (error) return { error: error.message };
+    }));
+    if (error) return { error: error.message, networkFailure: isNetworkFailure(error.message) };
 
     if (data.user) {
       const { error: profileError } = await supabase.from('profiles').insert({
@@ -96,13 +117,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.error('Profile creation error:', profileError.message);
       }
     }
-    return { error: null };
+    return { error: null, networkFailure: false };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { error: message, networkFailure: true };
+    }
   };
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: error.message };
-    return { error: null };
+    try {
+    const { error } = await withTimeout(supabase.auth.signInWithPassword({ email, password }));
+    if (error) return { error: error.message, networkFailure: isNetworkFailure(error.message) };
+    return { error: null, networkFailure: false };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { error: message, networkFailure: true };
+    }
   };
 
   const signOut = async () => {

@@ -20,6 +20,7 @@ import QuranModule from '@/screens/QuranModule';
 import BibleModule from '@/screens/BibleModule';
 import DiscoverScreen from '@/screens/DiscoverScreen';
 import LevelUpNotification from '@/components/LevelUpNotification';
+import { getLocalSession, demoLogout } from '@/security/rbac';
 import { Suspense, lazy } from 'react';
 import type { ThemeName } from '@/lib/supabase';
 import type { Language } from '@/lib/i18n';
@@ -35,8 +36,9 @@ export type Page = 'games' | 'mitra' | 'subjects' | 'profile' | 'leaderboard' | 
 function AppContent() {
   const { session, profile, loading } = useAuth();
   const { themeName, setTheme } = useTheme();
-  const { language, setLanguage } = useLanguage();
+  const { language, setLanguage, t } = useLanguage();
   const [showLanding, setShowLanding] = useState(true);
+  const [demoSession, setDemoSession] = useState(false);
   const [page, setPage] = useState<Page>('games');
   const [activeGame, setActiveGame] = useState<string | null>(null);
   const [activeModule, setActiveModule] = useState<string | null>(null);
@@ -72,12 +74,38 @@ function AppContent() {
     );
   }
 
+  // Offline demo mode: a local role session exists but no real auth session.
+  // The demo banner includes the Sign Out affordance (demoLogout clears the
+  // local session; with no auth session nothing further is needed).
+  if (!session && demoSession && getLocalSession()) {
+    return (
+      <main className="min-h-screen overflow-x-clip">
+        <div
+          role="status"
+          className="px-4 py-1.5 text-center text-[11px] font-semibold flex items-center justify-center gap-3 flex-wrap"
+          style={{ background: 'var(--color-surface-alt)', color: 'var(--color-text)', borderBottom: '1px solid var(--color-border)' }}
+        >
+          <span className="min-w-0 break-words">{t('offlineDemoMode')} — progress is saved on this device only</span>
+          <button
+            onClick={() => { demoLogout(); setDemoSession(false); }}
+            className="underline underline-offset-2 flex-shrink-0"
+            style={{ color: 'var(--color-primary)' }}
+          >
+            {t('signOut')}
+          </button>
+        </div>
+        <NavBar current={page} onNavigate={(p) => { setPage(p); }} />
+        <GameLibrary onPlay={() => {}} onNavigate={(p) => setPage(p)} />
+      </main>
+    );
+  }
+
   // Not signed in
   if (!session) {
     return showLanding ? (
       <LandingPage onGetStarted={() => setShowLanding(false)} />
     ) : (
-      <AuthScreen />
+      <AuthScreen onEnterDemo={() => { setDemoSession(true); setPage('games'); }} />
     );
   }
 

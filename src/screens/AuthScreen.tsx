@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { Sparkles, Mail, Lock, User, AlertCircle, Loader2, GraduationCap, ShieldCheck, BookOpen, Volume2 } from 'lucide-react';
+import { Sparkles, Mail, Lock, User, AlertCircle, Loader2, GraduationCap, ShieldCheck, BookOpen, Volume2, WifiOff } from 'lucide-react';
 import { checkRateLimit, validateEnum } from '@/security/guards';
 import { ROLES, demoLogin, type Role } from '@/security/rbac';
 import { recordAudit } from '@/security/auditLog';
@@ -13,7 +13,7 @@ const ROLE_OPTIONS: Array<{ value: Role; labelKey: 'roleLearner' | 'roleTeacher'
   { value: 'content_admin', labelKey: 'roleContentAdmin', icon: ShieldCheck },
 ];
 
-export default function AuthScreen() {
+export default function AuthScreen({ onEnterDemo }: { onEnterDemo: () => void }) {
   const { signIn, signUp } = useAuth();
   const { language, t } = useLanguage();
   const [mode, setMode] = useState<'signin' | 'signup'>('signup');
@@ -22,11 +22,13 @@ export default function AuthScreen() {
   const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState<Role>('learner');
   const [error, setError] = useState<string | null>(null);
+  const [offlineBlocked, setOfflineBlocked] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setOfflineBlocked(false);
 
     // Sliding-window rate limit (5 attempts / minute per mode) — 429 banner, never throws
     const rl = checkRateLimit(`auth-${mode}`, 5, 60_000);
@@ -62,7 +64,10 @@ export default function AuthScreen() {
         : await signIn(email.trim(), password);
 
     if (result.error) {
-      setError(result.error);
+      setError(
+        result.networkFailure ? t('connectionFailed') : result.error,
+      );
+      setOfflineBlocked(result.networkFailure);
     } else {
       // Persist the chosen role into the local session mirror (user metadata is
       // set server-side at signup); then log the critical auth event.
@@ -239,6 +244,27 @@ export default function AuthScreen() {
                 mode === 'signup' ? t('beginJourney') : t('enterLeela')
               )}
             </button>
+
+            {offlineBlocked && (
+              <button
+                type="button"
+                onClick={() => {
+                  demoLogin(displayName.trim() || 'Offline Explorer', role);
+                  recordAudit({
+                    user: displayName.trim() || 'Offline Explorer',
+                    role,
+                    action: 'auth_offline_demo',
+                    target: email.trim() || 'offline',
+                  });
+                  onEnterDemo();
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all"
+                style={{ background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+              >
+                <WifiOff size={16} style={{ color: 'var(--color-accent)' }} />
+                {t('offlineDemoEnter')}
+              </button>
+            )}
           </form>
 
           <p className="text-center text-xs mt-6 text-muted">

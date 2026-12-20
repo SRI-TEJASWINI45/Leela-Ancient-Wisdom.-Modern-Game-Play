@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import {
-  ShieldCheck, Lock, Gauge, UserCog, Check, X, Eye, EyeOff, Database,
+  ShieldCheck, Lock, Gauge, UserCog, Check, X, Eye, EyeOff, Database, Volume2,
 } from 'lucide-react';
 import { demoLogin, getLocalSession, type Role } from '@/security/rbac';
 import { simulateRateLimited, isGeminiEnvConfigured, stripSensitiveFields, redactForLog } from '@/security/redaction';
 import { checkRateLimit } from '@/security/guards';
 import ManualAuditEntry from '@/components/ManualAuditEntry';
 import { useLanguage } from '@/context/LanguageContext';
+import { speak } from '@/lib/speech';
 
 interface R4SecurityPanelProps {
   onOpenAdmin: () => void;
@@ -15,7 +16,7 @@ interface R4SecurityPanelProps {
 // Compact R4 security panel: demonstrates the 429 rate-limit guard and the
 // role-switcher live, plus shows redaction checks passing.
 export default function R4SecurityPanel({ onOpenAdmin }: R4SecurityPanelProps) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [session, setSession] = useState(getLocalSession());
   const role: Role = session?.role ?? 'learner';
   const [banner, setBanner] = useState<string | null>(null);
@@ -97,8 +98,16 @@ export default function R4SecurityPanel({ onOpenAdmin }: R4SecurityPanelProps) {
       </button>
 
       {banner && (
-        <div role="alert" className="surface-alt rounded-xl px-3 py-2.5 mb-3" style={{ border: '1px solid var(--color-warning, #e8b04d)' }}>
-          <p className="text-xs font-semibold break-words" style={{ color: 'var(--color-warning, #e8b04d)' }}>{banner}</p>
+        <div role="alert" className="surface-alt rounded-xl px-3 py-2.5 mb-3 flex items-start gap-2" style={{ border: '1px solid var(--color-warning, #e8b04d)' }}>
+          <p className="text-xs font-semibold break-words min-w-0 flex-1" style={{ color: 'var(--color-warning, #e8b04d)' }}>{banner}</p>
+          <button
+            type="button"
+            onClick={() => speak(banner, language)}
+            aria-label="Read status aloud"
+            className="btn-ghost p-2 -m-1 flex-shrink-0"
+          >
+            <Volume2 size={13} />
+          </button>
         </div>
       )}
 
