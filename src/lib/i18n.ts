@@ -1,4 +1,4 @@
-export type Language = 'en' | 'te';
+export type Language = 'en' | 'te' | 'hi';
 
 export interface TranslationKey {
   // Navigation
@@ -128,6 +128,42 @@ export interface TranslationKey {
   myth: string;
   storyMoral: string;
   exploreLocation: string;
+  // Auth screen
+  signIn: string;
+  createAccount: string;
+  signingIn: string;
+  creatingAccount: string;
+  displayNameLabel: string;
+  emailLabel: string;
+  passwordLabel: string;
+  beginJourney: string;
+  enterLeela: string;
+  joiningAs: string;
+  roleLearner: string;
+  roleTeacher: string;
+  roleContentAdmin: string;
+  invalidEmail: string;
+  invalidPassword: string;
+  invalidRole: string;
+  tooManyAttempts: string;
+  offlineDemoMode: string;
+  offlineDemoEnter: string;
+  connectionFailed: string;
+  // R4 security panel
+  r4SecurityTitle: string;
+  r4SecurityDesc: string;
+  actingAs: string;
+  simulate429: string;
+  // Manual audit entry
+  manualAuditTitle: string;
+  actionLabel: string;
+  targetLabel: string;
+  notesLabel: string;
+  recordEntry: string;
+  entryRecorded: string;
+  audit403: string;
+  audit429: string;
+  auditInvalid: string;
 }
 
 export const translations: Record<Language, TranslationKey> = {
@@ -245,6 +281,42 @@ export const translations: Record<Language, TranslationKey> = {
     myth: 'Myth',
     storyMoral: 'Moral',
     exploreLocation: 'Explore Location',
+    // Auth screen
+    signIn: 'Sign In',
+    createAccount: 'Create Account',
+    signingIn: 'Signing in...',
+    creatingAccount: 'Creating account...',
+    displayNameLabel: 'Display Name',
+    emailLabel: 'Email',
+    passwordLabel: 'Password',
+    beginJourney: 'Begin Your Journey',
+    enterLeela: 'Enter Leela',
+    joiningAs: 'I am joining as',
+    roleLearner: 'Learner',
+    roleTeacher: 'Teacher',
+    roleContentAdmin: 'Content Admin',
+    invalidEmail: 'Please enter a valid email address.',
+    invalidPassword: 'Password must be at least 6 characters long.',
+    invalidRole: 'Please choose a valid role.',
+    tooManyAttempts: 'Too many attempts. Please wait a minute and try again.',
+    offlineDemoMode: 'Offline Demo Mode',
+    offlineDemoEnter: 'Continue in Offline Demo Mode',
+    connectionFailed: 'Could not reach the sign-in service. Check your connection — or continue in Offline Demo Mode below.',
+    // R4 security panel
+    r4SecurityTitle: 'R4 Security',
+    r4SecurityDesc: 'Role-gated approvals, sliding-window rate limits, and secret redaction — try them live.',
+    actingAs: 'Acting as',
+    simulate429: 'Simulate 429 Rate Limit',
+    // Manual audit entry
+    manualAuditTitle: 'Manual Audit Log Entry',
+    actionLabel: 'Action',
+    targetLabel: 'Target',
+    notesLabel: 'Notes (optional)',
+    recordEntry: 'Record Entry',
+    entryRecorded: 'Audit entry recorded (append-only).',
+    audit403: '403 Forbidden — only Content Admin can record manual audit entries.',
+    audit429: '429 Too Many Requests — wait a minute before adding another entry.',
+    auditInvalid: 'Invalid input — check the required fields and length limits.',
   },
   te: {
     games: 'ఆటలు',
@@ -360,9 +432,199 @@ export const translations: Record<Language, TranslationKey> = {
     myth: 'పుక',
     storyMoral: 'నీతి',
     exploreLocation: 'స్థలాన్ని అన్వేషించండి',
+    // Auth screen
+    signIn: 'సైన్ ఇన్',
+    createAccount: 'ఖాతా సృష్టించండి',
+    signingIn: 'సైన్ ఇన్ అవుతోంది...',
+    creatingAccount: 'ఖాతా సృష్టిస్తోంది...',
+    displayNameLabel: 'ప్రదర్శన పేరు',
+    emailLabel: 'ఇమెయిల్',
+    passwordLabel: 'పాస్‌వర్డ్',
+    beginJourney: 'మీ ప్రయాణాన్ని ప్రారంభించండి',
+    enterLeela: 'లీలలోకి ప్రవేశించండి',
+    joiningAs: 'నేను ఈ విధంగా చేరుతున్నాను',
+    roleLearner: 'శిక్షణార్థి',
+    roleTeacher: 'ఉపాధ్యాయుడు',
+    roleContentAdmin: 'కంటెంట్ అడ్మిన్',
+    invalidEmail: 'దయచేసి సరైన ఇమెయిల్ చిరునామాను నమోదు చేయండి.',
+    invalidPassword: 'పాస్‌వర్డ్ తప్పనిసరిగా కనీసం 6 అక్షరాలు ఉండాలి.',
+    invalidRole: 'దయచేసి సరైన పాత్రను ఎంచుకోండి.',
+    tooManyAttempts: 'ఎక్కువ ప్రయత్నాలు. దయచేసి ఒక నిమిషం వేచి మళ్లీ ప్రయత్నించండి.',
+    offlineDemoMode: 'ఆఫ్‌లైన్ డెమో మోడ్',
+    offlineDemoEnter: 'ఆఫ్‌లైన్ డెమో మోడ్‌లో కొనసాగండి',
+    connectionFailed: 'సైన్-ఇన్ సేవను చేరుకోవడం సాధ్యం కాలేదు. మీ కనెక్షన్‌ను తనిఖీ చేయండి — లేదా క్రింద ఆఫ్‌లైన్ డెమో మోడ్‌లో కొనసాగండి.',
+    // R4 security panel
+    r4SecurityTitle: 'R4 సెక్యూరిటీ',
+    r4SecurityDesc: 'పాత్ర-ఆధారిత ఆమోదాలు, రేటు పరిమితులు మరియు రహస్య మరియు సమాచార సురక్షణ — ప్రత్యక్షంగా ప్రయత్నించండి.',
+    actingAs: 'గా పనిచేస్తోంది',
+    simulate429: '429 రేట్ లిమిట్ అనుకరణ',
+    // Manual audit entry
+    manualAuditTitle: 'మాన్యువల్ ఆడిట్ లాగ్ ఎంట్రీ',
+    actionLabel: 'చర్య',
+    targetLabel: 'లక్ష్యం',
+    notesLabel: 'గమనికలు (ఐచ్ఛికం)',
+    recordEntry: 'ఎంట్రీ నమోదు చేయండి',
+    entryRecorded: 'ఆడిట్ ఎంట్రీ నమోదైంది (జోడించడం మాత్రమే).',
+    audit403: '403 నిషేధం — కంటెంట్ అడ్మిన్ మాత్రమే మాన్యువల్ ఆడిట్ ఎంట్రీలు నమోదు చేయగలరు.',
+    audit429: '429 ఎక్కువ అభ్యర్థనలు — మరో ఎంట్రీ ముందు ఒక నిమిషం వేచి ఉండండి.',
+    auditInvalid: 'తప్పు ఇన్‌పుట్ — అవసరమైన ఫీల్డ్‌లు మరియు పొడవు పరిమితులను తనిఖీ చేయండి.',
+  },
+  hi: {
+    games: 'खेल',
+    ranks: 'रैंक',
+    leagues: 'लीग',
+    subjects: 'विषय',
+    profile: 'प्रोफ़ाइल',
+    mitra: 'मित्र',
+    signOut: 'साइन आउट',
+    heroTitle: 'लीला',
+    heroSubtitle: 'प्राचीन विरासत। आधुनिक गेमप्ले।',
+    heroTagline: 'एआई-संचालित सांस्कृतिक गेमिंग',
+    startJourney: 'अपनी यात्रा शुरू करें',
+    avatarStyleTitle: 'अपनी अवतार शैली चुनें',
+    fusionAnime: 'फ्यूजन एनीमे शैली',
+    chibiCultural: 'छोटी सांस्कृतिक शैली',
+    classicMythological: 'पारंपरिक पौराणिक शैली',
+    triviaHub: 'ट्रिविया हब',
+    puzzleQuests: 'पहेली क्वेस्ट',
+    epicCombat: 'महाकाव्य युद्ध खेल',
+    epicCombatArena: 'महाकाव्य युद्ध अखाड़ा',
+    playNow: 'अभी खेलें',
+    score: 'स्कोर',
+    streak: 'स्ट्रीक',
+    arrows: 'तीर',
+    victory: 'जीत!',
+    defeat: 'हार',
+    playAgain: 'फिर खेलें',
+    backToArena: 'अखाड़े पर वापस',
+    mitraGreeting: 'नमस्ते! मैं मित्र, आपका एआई गाइड। आइए आपकी प्रोफ़ाइल सेट करें।',
+    enterName: 'मैं आपको क्या बुलाऊँ?',
+    enterAge: 'आपकी आयु क्या है?',
+    selectLanguage: 'आप कौन सी भाषा पसंद करते हैं?',
+    selectGenres: 'आप कैसे खेल पसंद करते हैं?',
+    selectTopics: 'आपको कौन से विषय सबसे रोचक लगते हैं?',
+    next: 'आगे',
+    back: 'वापस',
+    finish: 'सेटअप पूरा करें',
+    levelUpEn: 'अरे! आप एक स्तर ऊपर हो गए! बधाई!',
+    playerLevel: 'प्लेयर स्तर',
+    totalPoints: 'कुल अंक',
+    dayStreak: 'दिन की स्ट्रीक',
+    status: 'स्थिति',
+    readingAge: 'पढ़ने की आयु',
+    preferences: 'आपकी प्राथमिकताएँ',
+    gamingStyle: 'गेमिंग शैली',
+    interests: 'रुचियाँ',
+    preferredTopics: 'पसंदीदा विषय',
+    updateWithMitra: 'मित्र के साथ अपडेट करें',
+    themeSettings: 'थीम सेटिंग्स',
+    avatarInventory: 'अवतार संग्रह',
+    learningPreference: 'सीखने की प्राथमिकता',
+    storyFirst: 'पहले कथा सीखें, फिर खेलें',
+    storyWhilePlaying: 'खेलते हुए कथा सीखें',
+    teamCredit: 'Ch Sri Tejaswini – संस्थापक & CEO · B. Lahari Priya – HOR · K. Sai Siddhu – CPO · D. Satya Santosh – CCO',
+    recommendedForYou: 'आपके लिए सुझाव',
+    allGames: 'सभी खेल',
+    yourProgress: 'आपकी प्रगति',
+    best: 'सर्वश्रेष्ठ',
+    plays: 'बार खेला',
+    continueBtn: 'जारी रखें',
+    leaderboard: 'लीडरबोर्ड',
+    competeWin: 'प्रतिस्पर्धा करें और जीतें',
+    welcomeBack: 'वापसी पर स्वागत',
+    globalLeagues: 'वैश्विक लीग',
+    bronzeLeague: 'कांस्य लीग',
+    silverLeague: 'रजत लीग',
+    dharmicGoldLeague: 'धर्म स्वर्ण लीग',
+    bronzeLeagueDesc: 'अपनी यात्रा शुरू करें — XP कमाएँ',
+    silverLeagueDesc: 'उभरते योद्धा गौरव के लिए प्रतिस्पर्धा करते हैं',
+    dharmicGoldLeagueDesc: 'दिव्य ज्ञान के सर्वोच्च चैंपियन',
+    selectTopic: 'विषय चुनें',
+    bhagavadGita: 'भगवद गीता',
+    mahabharatEpics: 'महाभारत कथाएँ',
+    bibleHistory: 'बाइबल इतिहास',
+    quranNarratives: 'क़ुरआन कथाएँ',
+    top10Players: 'शीर्ष 10 खिलाड़ी',
+    rank: 'रैंक',
+    player: 'खिलाड़ी',
+    activeLevel: 'सक्रिय स्तर',
+    divineXP: 'दिव्य XP',
+    you: 'आप',
+    leagueProgress: 'लीग प्रगति',
+    climbToNext: 'अगले विभाग तक चढ़ें',
+    yourDivision: 'आपका विभाग',
+    division: 'विभाग',
+    topic: 'विषय',
+    discover: 'खोजें',
+    cinematicCharacters: 'सिनेमाई पात्र',
+    exploreTemples: 'पवित्र स्थलों की खोज करें',
+    quoteOfTheDay: 'आज का सुवचन',
+    factsAndMyths: 'तथ्य और भ्रांतियाँ',
+    hiddenStories: 'छिपी कहानियाँ',
+    characterTraits: 'विशेषताएँ',
+    templeFact: 'क्या आप जानते हैं?',
+    fact: 'तथ्य',
+    myth: 'भ्रांति',
+    storyMoral: 'सीख',
+    exploreLocation: 'स्थान की खोज करें',
+    // Auth screen
+    signIn: 'साइन इन',
+    createAccount: 'खाता बनाएँ',
+    signingIn: 'साइन इन हो रहा है...',
+    creatingAccount: 'खाता बन रहा है...',
+    displayNameLabel: 'प्रदर्शन नाम',
+    emailLabel: 'ईमेल',
+    passwordLabel: 'पासवर्ड',
+    beginJourney: 'अपनी यात्रा शुरू करें',
+    enterLeela: 'लीला में प्रवेश करें',
+    joiningAs: 'मैं इस रूप में जुड़ रहा हूँ',
+    roleLearner: 'शिक्षार्थी',
+    roleTeacher: 'शिक्षक',
+    roleContentAdmin: 'कंटेंट एडमिन',
+    invalidEmail: 'कृपया एक मान्य ईमेल पता दर्ज करें।',
+    invalidPassword: 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
+    invalidRole: 'कृपया एक मान्य भूमिका चुनें।',
+    tooManyAttempts: 'बहुत अधिक प्रयास। कृपया एक मिनट प्रतीक्षा करें और पुनः प्रयास करें।',
+    offlineDemoMode: 'ऑफ़लाइन डेमो मोड',
+    offlineDemoEnter: 'ऑफ़लाइन डेमो मोड में जारी रखें',
+    connectionFailed: 'साइन-इन सेवा तक नहीं पहुँच पा रहे। अपना कनेक्शन जाँचें — या नीचे ऑफ़लाइन डेमो मोड में जारी रखें।',
+    // R4 security panel
+    r4SecurityTitle: 'R4 सुरक्षा',
+    r4SecurityDesc: 'भूमिका-आधारित अनुमोदन, दर सीमाएँ और गोपनीयता — लाइव आज़माएँ।',
+    actingAs: 'के रूप में कार्य कर रहे हैं',
+    simulate429: '429 दर सीमा अनुकरण',
+    // Manual audit entry
+    manualAuditTitle: 'मैन्युअल ऑडिट लॉग प्रविष्टि',
+    actionLabel: 'क्रिया',
+    targetLabel: 'लक्ष्य',
+    notesLabel: 'टिप्पणियाँ (वैकल्पिक)',
+    recordEntry: 'प्रविष्टि दर्ज करें',
+    entryRecorded: 'ऑडिट प्रविष्टि दर्ज हुई (केवल जोड़ना)।',
+    audit403: '403 निषिद्ध — केवल कंटेंट एडमिन ही मैन्युअल ऑडिट प्रविष्टियाँ दर्ज कर सकते हैं।',
+    audit429: '429 बहुत अधिक अनुरोध — अगली प्रविष्टि से पहले एक मिनट प्रतीक्षा करें।',
+    auditInvalid: 'अमान्य इनपुट — आवश्यक फ़ील्ड और लंबाई सीमाएँ जाँचें।',
+    // Keys not yet translated — English fallback via getTranslation
+    heroDescription: '',
+    fusionAnimeDesc: '',
+    chibiCulturalDesc: '',
+    classicMythologicalDesc: '',
+    arjunasArchery: '',
+    arjunasArcheryDesc: '',
+    bheemasKusti: '',
+    bheemasKustiDesc: '',
+    maceStrike: '',
+    powerSlam: '',
+    dharmicShield: '',
+    opponentHealth: '',
+    yourHealth: '',
+    tapToShoot: '',
+    targetsHit: '',
+    levelUpTe: '',
   },
 };
 
 export function getTranslation(lang: Language, key: keyof TranslationKey): string {
-  return translations[lang]?.[key] || translations.en[key] || key;
+  const value = translations[lang]?.[key];
+  if (value !== undefined && value !== '') return value;
+  return translations.en[key] || key;
 }

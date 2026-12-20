@@ -22,8 +22,9 @@ export default function NavBar({ current, onNavigate }: NavBarProps) {
     { page: 'profile', label: t('profile'), icon: User },
   ];
 
+  const nextLanguage = language === 'en' ? 'te' : language === 'te' ? 'hi' : 'en';
   const toggleLanguage = () => {
-    setLanguage(language === 'en' ? 'te' : 'en');
+    setLanguage(nextLanguage);
   };
 
   return (
@@ -72,7 +73,7 @@ export default function NavBar({ current, onNavigate }: NavBarProps) {
                 color: 'var(--color-text)',
               }}>
               <Globe size={14} style={{ color: 'var(--color-accent)' }} />
-              {language === 'en' ? 'EN' : 'తె'}
+              {language === 'en' ? 'EN' : language === 'te' ? 'తె' : 'हि'}
             </button>
 
             <button onClick={signOut} className="btn-ghost text-sm px-3 py-1.5" title={t('signOut')}>
