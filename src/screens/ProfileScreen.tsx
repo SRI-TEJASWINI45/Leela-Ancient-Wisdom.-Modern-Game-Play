@@ -8,8 +8,10 @@ import { getLevelInfo } from '@/lib/avatarStyles';
 import AvatarInventory from '@/components/AvatarInventory';
 import LearningCarousel from '@/components/LearningCarousel';
 import R4SecurityPanel from '@/components/R4SecurityPanel';
+import OnboardingModal, { isOnboardingDone, ReplayOnboardingButton } from '@/components/OnboardingModal';
 import type { ThemeName } from '@/lib/supabase';
 import type { Page } from '@/App';
+import type { Language } from '@/lib/i18n';
 import { Palette, Sparkles, MessageCircle, Flame, Calendar, Check, Trophy, Globe, Star, FlaskConical, BarChart3, Gamepad2, Wand2 } from 'lucide-react';
 
 interface ProfileScreenProps {
@@ -22,6 +24,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
   const { language, setLanguage, t } = useLanguage();
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [avatarCategory, setAvatarCategory] = useState<AvatarCategory>('animals');
+  const [showOnboarding, setShowOnboarding] = useState(!isOnboardingDone());
 
   const handleThemeChange = async (name: ThemeName) => {
     setTheme(name);
@@ -37,7 +40,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
     }
   };
 
-  const handleLanguageChange = async (lang: 'en' | 'te') => {
+  const handleLanguageChange = async (lang: Language) => {
     setLanguage(lang);
     if (profile) {
       await updateProfile({ language: lang });
@@ -217,7 +220,17 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
           >
             తెలుగు
           </button>
+          <button
+            onClick={() => handleLanguageChange('hi')}
+            className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all"
+            style={language === 'hi'
+              ? { background: 'var(--color-primary)', color: 'var(--color-bg)' }
+              : { background: 'var(--color-surface-alt)', color: 'var(--color-text-muted)', border: '1px solid var(--color-border)' }}
+          >
+            हिंदी
+          </button>
         </div>
+        <ReplayOnboardingButton onReplay={() => setShowOnboarding(true)} />
       </div>
 
       {/* Learning preference + media carousel */}
@@ -388,6 +401,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
       </div>
 
       {/* Footer credit */}
+      <OnboardingModal open={showOnboarding} onClose={() => setShowOnboarding(false)} />
       <div className="pt-6 border-t text-center" style={{ borderColor: 'var(--color-border)' }}>
         <p className="text-[10px] text-muted opacity-60 leading-relaxed">
           Ch Sri Tejaswini – Founder &amp; CEO · B. Lahari Priya – HOR · K. Sai Siddhu – CPO · D. Satya Santosh – CCO
