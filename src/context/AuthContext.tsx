@@ -14,6 +14,23 @@ interface AuthContextValue {
   updateProfile: (updates: Partial<Profile>) => Promise<{ error: string | null }>;
 }
 
+const AUTH_TIMEOUT_MS = 10_000;
+
+// Rejects if the auth call neither resolves nor errors within the window —
+// prevents the UI hanging forever when the auth host is unreachable.
+function withTimeout<T>(promise: PromiseLike<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('Request timed out')),
+      AUTH_TIMEOUT_MS,
+    );
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (reason) => { clearTimeout(timer); reject(reason); },
+    );
+  });
+}
+
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -78,31 +95,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUp = async (email: string, password: string, displayName: string, role: Role) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { role },
-      },
-    });
-    if (error) return { error: error.message };
+    try {
+      const { data, error } = await withTimeout(
+        supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { role },
+          },
+        }),
+      );
+      if (error) return { error: error.message };
 
-    if (data.user) {
-      const { error: profileError } = await supabase.from('profiles').insert({
-        id: data.user.id,
-        display_name: displayName,
-      });
-      if (profileError) {
-        console.error('Profile creation error:', profileError.message);
+      if (data.user) {
+        const { error: profileError } = await supabase.from('profiles').insert({
+          id: data.user.id,
+          display_name: displayName,
+        });
+        if (profileError) {
+          console.error('Profile creation error:', profileError.message);
+        }
       }
+      return { error: null };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : 'Connection failed' };
     }
-    return { error: null };
   };
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: error.message };
-    return { error: null };
+    try {
+      const { error } = await withTimeout(supabase.auth.signInWithPassword({ email, password }));
+      if (error) return { error: error.message };
+      return { error: null };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : 'Connection failed' };
+    }
   };
 
   const signOut = async () => {
