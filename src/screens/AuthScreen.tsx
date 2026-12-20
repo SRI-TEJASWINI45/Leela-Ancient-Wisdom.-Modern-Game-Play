@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { Sparkles, Mail, Lock, User, AlertCircle, Loader2 } from 'lucide-react';
+import { Sparkles, Mail, Lock, User, AlertCircle, Loader2, GraduationCap, ShieldCheck, BookOpen } from 'lucide-react';
+import { checkRateLimit, validateEnum } from '@/security/guards';
+import { ROLES, demoLogin, type Role } from '@/security/rbac';
+import { recordAudit } from '@/security/auditLog';
+
+const ROLE_OPTIONS: Array<{ value: Role; label: string; icon: typeof GraduationCap }> = [
+  { value: 'learner', label: 'Learner', icon: GraduationCap },
+  { value: 'teacher', label: 'Teacher', icon: BookOpen },
+  { value: 'content_admin', label: 'Content Admin', icon: ShieldCheck },
+];
 
 export default function AuthScreen() {
   const { signIn, signUp } = useAuth();
@@ -8,27 +17,59 @@ export default function AuthScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [role, setRole] = useState<Role>('learner');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setLoading(true);
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
-      setLoading(false);
+    // Sliding-window rate limit (5 attempts / minute per mode) — 429 banner, never throws
+    const rl = checkRateLimit(`auth-${mode}`, 5, 60_000);
+    if (!rl.allowed) {
+      setError(
+        rl.status === 429
+          ? 'Too many attempts. Please wait a minute and try again.'
+          : rl.error || 'Invalid input',
+      );
       return;
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long.');
+      return;
+    }
+
+    if (!validateEnum(role, ROLES)) {
+      setError('Please choose a valid role.');
+      return;
+    }
+
+    setLoading(true);
+
     const result =
       mode === 'signup'
-        ? await signUp(email, password, displayName || 'Explorer')
-        : await signIn(email, password);
+        ? await signUp(email.trim(), password, displayName.trim() || 'Explorer', role)
+        : await signIn(email.trim(), password);
 
     if (result.error) {
       setError(result.error);
+    } else {
+      // Persist the chosen role into the local session mirror (user metadata is
+      // set server-side at signup); then log the critical auth event.
+      demoLogin(displayName.trim() || email.trim(), role);
+      await recordAudit({
+        user: displayName.trim() || email.trim(),
+        role,
+        action: mode === 'signup' ? 'auth_signup' : 'auth_login',
+        target: email.trim(),
+      });
     }
     setLoading(false);
   };
@@ -87,28 +128,31 @@ export default function AuthScreen() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'signup' && (
-              <div>
-                <label className="block text-sm font-medium mb-1.5 text-muted">Display Name</label>
-                <div className="relative">
-                  <User size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-                  <input
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="What should Mitra call you?"
-                    className="input-field pl-10"
-                  />
+                <div>
+                  <label htmlFor="auth-display-name" className="block text-sm font-medium mb-1.5 text-muted">Display Name</label>
+                  <div className="relative">
+                    <User size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+                    <input
+                      id="auth-display-name"
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="What should Mitra call you?"
+                      className="input-field pl-10"
+                    />
+                  </div>
                 </div>
-              </div>
             )}
 
             <div>
-              <label className="block text-sm font-medium mb-1.5 text-muted">Email</label>
+              <label htmlFor="auth-email" className="block text-sm font-medium mb-1.5 text-muted">Email</label>
               <div className="relative">
                 <Mail size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                 <input
+                  id="auth-email"
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
@@ -118,17 +162,48 @@ export default function AuthScreen() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1.5 text-muted">Password</label>
+              <label htmlFor="auth-password" className="block text-sm font-medium mb-1.5 text-muted">Password</label>
               <div className="relative">
                 <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                 <input
+                  id="auth-password"
                   type="password"
                   required
+                  minLength={6}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 6 characters"
                   className="input-field pl-10"
                 />
+              </div>
+            </div>
+
+            {/* Role selector */}
+            <div role="radiogroup" aria-label="Choose your role">
+              <span className="block text-sm font-medium mb-1.5 text-muted">I am joining as</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {ROLE_OPTIONS.map(({ value, label, icon: Icon }) => {
+                  const selected = role === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setRole(value)}
+                      className="flex flex-col items-center gap-1 px-2 py-2.5 rounded-xl text-[11px] font-semibold transition-all min-w-0"
+                      style={{
+                        background: selected ? 'var(--color-primary)' : 'var(--color-surface-alt)',
+                        border: `1.5px solid ${selected ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                        color: selected ? 'var(--color-bg)' : 'var(--color-text-muted)',
+                      }}
+                    >
+                      <Icon size={15} className="flex-shrink-0" />
+                      <span className="w-full text-center leading-tight truncate">{label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
