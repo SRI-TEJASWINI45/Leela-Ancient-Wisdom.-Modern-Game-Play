@@ -123,7 +123,7 @@ function AppContent() {
 
   // Main app
   return (
-    <div className="min-h-screen">
+    <main className="min-h-screen overflow-x-clip">
       <NavBar current={page} onNavigate={(p) => { setPage(p); setActiveGame(null); }} />
 
       {page === 'games' && (
@@ -223,7 +223,7 @@ function AppContent() {
           Ch Sri Tejaswini – Founder &amp; CEO · B. Lahari Priya – HOR · K. Sai Siddhu – CPO · D. Satya Santosh – CCO
         </p>
       </footer>
-    </div>
+    </main>
   );
 }
 

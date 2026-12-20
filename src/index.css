@@ -156,6 +156,16 @@
     opacity: 0.6;
   }
 
+  /* Keyboard focus ring for accessible navigation (R5.3) */
+  button:focus-visible,
+  input:focus-visible,
+  a:focus-visible,
+  [role='radio']:focus-visible,
+  [role='button']:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
   .text-muted {
     color: var(--color-text-muted);
   }

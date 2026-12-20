@@ -30,14 +30,14 @@ export default function NavBar({ current, onNavigate }: NavBarProps) {
   return (
     <>
       {/* Desktop nav */}
-      <nav className="sticky top-0 z-50 backdrop-blur-md"
+      <nav className="sticky top-0 z-50 backdrop-blur-md overflow-x-clip"
         style={{
           background: 'color-mix(in srgb, var(--color-surface) 85%, transparent)',
           borderBottom: '1px solid var(--color-border)',
         }}>
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           {/* Logo */}
-          <button onClick={() => onNavigate('games')} className="flex items-center gap-2 group">
+          <button onClick={() => onNavigate('games')} aria-label="Go to games" className="flex items-center gap-2 min-w-0 flex-shrink-0 group">
             <img src="/LOGO.jpeg" alt="Leela Logo"
               className="w-9 h-9 rounded-xl object-cover transition-transform group-hover:scale-110 neon-border-gold" />
             <span className="text-xl font-bold glow-text-gold" style={{ color: 'var(--color-primary)' }}>Leela</span>
@@ -66,6 +66,7 @@ export default function NavBar({ current, onNavigate }: NavBarProps) {
           <div className="flex items-center gap-2">
             {/* Language toggle */}
             <button onClick={toggleLanguage}
+              aria-label={`Switch language, current ${language === 'en' ? 'English' : language === 'te' ? 'Telugu' : 'Hindi'}`}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all"
               style={{
                 background: 'var(--color-surface-alt)',
@@ -76,7 +77,7 @@ export default function NavBar({ current, onNavigate }: NavBarProps) {
               {language === 'en' ? 'EN' : language === 'te' ? 'తె' : 'हि'}
             </button>
 
-            <button onClick={signOut} className="btn-ghost text-sm px-3 py-1.5" title={t('signOut')}>
+            <button onClick={signOut} aria-label={t('signOut')} className="btn-ghost text-sm px-3 py-1.5" title={t('signOut')}>
               <LogOut size={16} />
               <span className="hidden sm:inline">{t('signOut')}</span>
             </button>

@@ -137,8 +137,8 @@ export default function ManualAuditEntry() {
         />
       </div>
 
-      <p className="text-[10px] text-muted">
-        Recorded as <span className="font-semibold">{actor}</span> · role {role} · timestamp auto-set on save. Append-only — no edits or deletes.
+      <p className="text-[10px] text-muted break-words">
+        Recorded as <span className="font-semibold break-words">{actor}</span> · role {role} · timestamp auto-set on save. Append-only — no edits or deletes.
       </p>
 
       {banner && (

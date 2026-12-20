@@ -59,7 +59,8 @@ export default function R4SecurityPanel({ onOpenAdmin }: R4SecurityPanelProps) {
       <div className="flex items-center gap-2 mb-1">
         <ShieldCheck size={18} style={{ color: 'var(--color-primary)' }} />
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">{t('r4SecurityTitle')}</h2>
-        <span className="ml-auto px-2 py-0.5 rounded-full text-[9px] font-bold uppercase"
+        <span className="ml-auto px-2 py-0.5 rounded-full text-[9px] font-bold uppercase flex-shrink-0 min-w-0 truncate"
+          aria-hidden="true"
           style={{ background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-primary)' }}>
           RBAC · Rate limit · Redaction
         </span>
@@ -96,14 +97,15 @@ export default function R4SecurityPanel({ onOpenAdmin }: R4SecurityPanelProps) {
       </button>
 
       {banner && (
-        <div className="surface-alt rounded-xl px-3 py-2.5 mb-3" style={{ border: '1px solid var(--color-warning, #e8b04d)' }}>
-          <p className="text-xs font-semibold" style={{ color: 'var(--color-warning, #e8b04d)' }}>{banner}</p>
+        <div role="alert" className="surface-alt rounded-xl px-3 py-2.5 mb-3" style={{ border: '1px solid var(--color-warning, #e8b04d)' }}>
+          <p className="text-xs font-semibold break-words" style={{ color: 'var(--color-warning, #e8b04d)' }}>{banner}</p>
         </div>
       )}
 
       {/* Redaction checks */}
       <button
         onClick={() => setShowDetails(!showDetails)}
+        aria-expanded={showDetails}
         className="w-full flex items-center gap-2 text-[11px] text-muted mb-1"
       >
         {showDetails ? <EyeOff size={12} /> : <Eye size={12} />}

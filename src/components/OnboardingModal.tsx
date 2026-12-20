@@ -136,7 +136,7 @@ export default function OnboardingModal({ open, onClose }: { open: boolean; onCl
 // Replay trigger for Profile / Help area.
 export function ReplayOnboardingButton({ onReplay }: { onReplay: () => void }) {
   return (
-    <button onClick={onReplay} className="btn-ghost w-full justify-center text-xs mt-3">
+    <button onClick={onReplay} aria-label="Replay the welcome tour" className="btn-ghost w-full justify-center text-xs mt-3">
       <HelpCircle size={13} /> Replay Onboarding
     </button>
   );

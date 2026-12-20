@@ -204,6 +204,8 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
         <div className="flex gap-2">
           <button
             onClick={() => handleLanguageChange('en')}
+            aria-pressed={language === 'en'}
+            aria-label="Switch to English"
             className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all"
             style={language === 'en'
               ? { background: 'var(--color-primary)', color: 'var(--color-bg)' }
@@ -213,6 +215,8 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
           </button>
           <button
             onClick={() => handleLanguageChange('te')}
+            aria-pressed={language === 'te'}
+            aria-label="Switch to Telugu"
             className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all"
             style={language === 'te'
               ? { background: 'var(--color-primary)', color: 'var(--color-bg)' }
@@ -222,6 +226,8 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
           </button>
           <button
             onClick={() => handleLanguageChange('hi')}
+            aria-pressed={language === 'hi'}
+            aria-label="Switch to Hindi"
             className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all"
             style={language === 'hi'
               ? { background: 'var(--color-primary)', color: 'var(--color-bg)' }

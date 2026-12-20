@@ -30,3 +30,10 @@
 
 ## Next Step (For MC-3)
 - Optional hardening: assign `app_metadata.role` to real accounts via the Supabase admin API (demo role switching is browser-local by design); add audit-log pagination/filtering in the content_admin view if volume grows.
+
+## R5 Verification Note (MC-3 addendum)
+
+- **R5.1 i18n:** EN/TE/HI dictionaries with English fallback for missing/empty keys; AuthScreen, ProfileScreen, NavBar, R4SecurityPanel, and ManualAuditEntry bound to `t()`.
+- **R5.2 TTS read-aloud:** `src/lib/speech.ts` maps en→en-IN (en-US fallback voice), te→te-IN, hi→hi-IN; visible read-aloud buttons on auth error banners, audit status banners, and onboarding steps; graceful no-op plus a status note when a device has no speech voices.
+- **R5.3 Mobile + accessibility hardening:** 360px overflow guards (`min-w-0`, `break-words`, `overflow-x-clip` on the app shell and nav); keyboard `:focus-visible` rings app-wide; semantic `<main>`/`<nav>` landmarks; `role="alert"` on error/403/429 banners; explicit labels/`aria-label`/`aria-pressed` on inputs, role radio tiles, language switcher, and Replay Onboarding. Role-based login (learner/teacher/content_admin) and the content_admin-only manual audit entry remain unchanged — verified with `tsc --noEmit` and vitest.
+- **R5.4 Onboarding:** 5-step first-run modal (`src/components/OnboardingModal.tsx`): role & sign-in, language switch, pre-test, 3 micro-games, post-test/progress — replayable anytime from the Profile screen for judges.

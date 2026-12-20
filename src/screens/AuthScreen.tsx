@@ -78,7 +78,7 @@ export default function AuthScreen() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-x-clip overflow-y-hidden">
       {/* Decorative background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full opacity-10 blur-3xl"
@@ -203,7 +203,7 @@ export default function AuthScreen() {
                       }}
                     >
                       <Icon size={15} className="flex-shrink-0" />
-                      <span className="w-full text-center leading-tight truncate">{t(labelKey)}</span>
+                      <span className="w-full text-center leading-tight break-words">{t(labelKey)}</span>
                     </button>
                   );
                 })}
@@ -217,7 +217,7 @@ export default function AuthScreen() {
                 style={{ background: 'var(--color-accent-soft)', color: 'var(--color-error)' }}
               >
                 <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
-                <span className="min-w-0 flex-1">{error}</span>
+                <span className="min-w-0 flex-1 break-words">{error}</span>
                 <button
                   type="button"
                   onClick={() => speak(error, language)}
