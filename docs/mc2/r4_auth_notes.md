@@ -28,5 +28,13 @@
 - All four checklist items implemented and verified: `tsc --noEmit` + production build pass with zero errors.
 - Latest migration (`20261219122000_enforce_card_review_role_and_audit_least_privilege.sql`) moved the card-review role check and audit least-privilege grants into the database so the rules hold even outside the app UI.
 
+## Role-based login & manual audit entry (MC-3)
+
+- **Role selector on the auth screen:** `src/screens/AuthScreen.tsx` shows a Learner / Teacher / Content Admin radio group for both Sign Up and Sign In. The chosen role is validated against the `Role` enum (`validateEnum`), email format and password length are checked before any network call, and a sliding-window limiter (5 attempts/min per mode) returns a 429 banner instead of crashing.
+- **Role persistence:** `AuthContext.signUp` passes the role into `supabase.auth.signUp` as user metadata (Supabase Auth still hashes passwords); the role is also mirrored to the local R4 session so role guards see it immediately. Server-side enforcement remains `auth.jwt() -> 'app_metadata'`.
+- **Auth audit events:** successful sign-in/sign-up records `auth_login` / `auth_signup` (user, role, target email, timestamp) through `recordAudit` into the append-only `r3_audit_log`.
+- **Manual Audit Log Entry:** `src/components/ManualAuditEntry.tsx` (mounted in the R4 Security Panel, content_admin only) adds a compact form — Action (required, ≤100 chars), Target (required, ≤200 chars), optional Notes (≤500 chars). User, role, and timestamp are captured from the session/clock at insert and cannot be typed or spoofed. Learner/teacher get a 403 Forbidden banner; exceeding 5 entries/min returns 429; writes are INSERT-only (no edit/delete affordances). Reads remain content_admin-only via the role-checked RPC.
+- **Tests:** `src/test/r4AuthAudit.test.ts` covers role-enum rejection, 403 for learner/teacher on audit access and manual entry, 429 without throwing, sensitive-field stripping/log masking/secret-pattern detection, and the session role round-trip. All pass (`npx vitest run`, 21/21).
+
 ## Next Step (For MC-3)
 - Optional hardening: assign `app_metadata.role` to real accounts via the Supabase admin API (demo role switching is browser-local by design); add audit-log pagination/filtering in the content_admin view if volume grows.
