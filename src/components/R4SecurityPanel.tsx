@@ -5,6 +5,7 @@ import {
 import { demoLogin, getLocalSession, type Role } from '@/security/rbac';
 import { simulateRateLimited, isGeminiEnvConfigured, stripSensitiveFields, redactForLog } from '@/security/redaction';
 import { checkRateLimit } from '@/security/guards';
+import ManualAuditEntry from '@/components/ManualAuditEntry';
 
 interface R4SecurityPanelProps {
   onOpenAdmin: () => void;
@@ -118,6 +119,9 @@ export default function R4SecurityPanel({ onOpenAdmin }: R4SecurityPanelProps) {
           </p>
         </div>
       )}
+
+      {/* Manual audit entry — content_admin only */}
+      {role === 'content_admin' && <ManualAuditEntry />}
 
       {/* Jump to admin queue for the full flow */}
       <button onClick={onOpenAdmin} className="btn-ghost w-full justify-center text-xs mt-3">
