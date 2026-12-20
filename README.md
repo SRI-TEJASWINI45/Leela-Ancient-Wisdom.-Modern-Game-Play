@@ -51,3 +51,22 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anonymous_key_here
 npm run dev
 ```
 Open your browser and navigate to `http://localhost:5173` to explore the live workspace.
+
+### One-Command Setup (summary)
+
+```bash
+git clone https://github.com && cd Leela-Ancient-Wisdom.-Modern-Game-Play && npm install && npm run dev
+```
+
+### Verify / Build / Test (one command each)
+
+```bash
+npm run typecheck   # TypeScript, zero errors expected
+npm test            # vitest suite (R1 games, i18n coverage, R5 layout guards)
+npm run build       # production bundle; R-routes are lazily loaded (<3s mobile load)
+```
+
+### Architecture at a Glance
+
+See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the one-page diagram reference: screens under `src/screens/`, shared engines under `src/engine/` (card-to-games, R2 fact-check, R3 assessments, Elo), security layer under `src/security/` (RBAC, guards, audit log, redaction), and the i18n/TTS layer under `src/lib/` (`i18n.ts`, `speech.ts`).
+
