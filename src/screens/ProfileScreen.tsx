@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { getLocalSession, isTeacher, type Role } from '@/security/rbac';
 import { themeList } from '@/lib/themes';
 import { getAvatar, avatars, avatarCategories, type AvatarCategory } from '@/lib/avatars';
 import { getLevelInfo } from '@/lib/avatarStyles';
@@ -53,6 +54,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
   const currentAvatar = getAvatar(profile?.avatar_id || 'lotus');
   const playerLevel = profile?.player_level || 1;
   const levelInfo = getLevelInfo(playerLevel);
+  const activeRole: Role = getLocalSession()?.role ?? 'learner';
 
   const interestLabels: Record<string, string> = {
     'mythology': language === 'te' ? 'పురాణాలు & ఇతిహాసాలు' : 'Mythology & Epics',
@@ -288,6 +290,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
       <R4SecurityPanel onOpenAdmin={() => onNavigate('r3-gain')} />
 
       {/* Source to 3 Games preview */}
+      {isTeacher(activeRole) && (
       <button
         onClick={() => onNavigate('source-preview')}
         className="surface w-full p-6 mb-6 animate-fade-in-up flex items-center gap-4 text-left transition-all hover:scale-[1.01]"
@@ -301,6 +304,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
           <p className="text-xs text-muted">Paste source + facts, check grounding, preview Quiz Race, Pairs &amp; Timeline</p>
         </div>
       </button>
+      )}
 
       {/* Custom Card Studio */}
       <button
@@ -317,7 +321,8 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
         </div>
       </button>
 
-      {/* R2 Fact-Check Lab */}
+      {/* R2 Fact-Check Lab — teacher/content_admin only */}
+      {isTeacher(activeRole) && (
       <button
         onClick={() => onNavigate('r2-lab')}
         className="surface w-full p-6 mb-6 animate-fade-in-up flex items-center gap-4 text-left transition-all hover:scale-[1.01]"
@@ -331,6 +336,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
           <p className="text-xs text-muted">Generate 50 items from source text and audit factual grounding</p>
         </div>
       </button>
+      )}
 
       {/* R3 Learning Gain & Content Admin */}
       <button
