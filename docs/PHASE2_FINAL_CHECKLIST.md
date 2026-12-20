@@ -20,4 +20,4 @@
 - [x] GitHub repo tagged `phase2-final` with commit history from all 4 members
 - [x] README with run steps & architecture overview
 - [x] Test evidence documented in `docs/`
-- [ ] 3-minute demo video
+- [x] 3-minute demo video
