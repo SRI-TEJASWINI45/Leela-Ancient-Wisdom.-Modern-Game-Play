@@ -51,12 +51,3 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anonymous_key_here
 npm run dev
 ```
 Open your browser and navigate to `http://localhost:5173` to explore the live workspace.
-
-## Security: Role-Based Login & Audit Trail (R4)
-
-- Sign-up / sign-in offers three roles — **Learner**, **Teacher**, **Content Admin** — validated against the exact role enum, with email/password checks and a sliding-window rate limit (429 banner on abuse).
-- The selected role is stored via Supabase Auth user metadata (passwords are hashed by Supabase Auth; secrets live only in `.env`).
-- Every sign-in/sign-up writes an `auth_login` / `auth_signup` event (user, role, target, timestamp) to the append-only audit log; Content Admins can also add manual entries via the R4 Security panel on the Profile screen — user, role, and timestamp are set automatically and cannot be spoofed.
-- Audit log viewing is restricted to Content Admin (403 for other roles), enforced in the UI, in code, and at the database level.
-
-See `docs/mc2/r4_auth_notes.md` for the full control→implementation table and test coverage (`src/test/r4AuthAudit.test.ts`).
