@@ -31,7 +31,7 @@ export default function LevelUpNotification({ level, onClose }: LevelUpNotificat
   if (!show) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 pointer-events-none">
       {/* Backdrop burst */}
       <div className="absolute inset-0" style={{
         background: 'radial-gradient(circle at center, rgba(232,176,77,0.2), transparent 60%)',
@@ -41,7 +41,8 @@ export default function LevelUpNotification({ level, onClose }: LevelUpNotificat
       <div className="relative pointer-events-auto animate-level-up-burst">
         <div className="arcade-cabinet p-8 max-w-sm text-center">
           <button onClick={() => { setShow(false); onClose(); }}
-            className="absolute top-2 right-2 p-1 rounded-lg opacity-60 hover:opacity-100"
+            aria-label="Dismiss level-up notification"
+            className="absolute top-2 right-2 p-2 -m-1 rounded-lg opacity-60 hover:opacity-100"
             style={{ color: 'var(--color-text-muted)' }}>
             <X size={16} />
           </button>

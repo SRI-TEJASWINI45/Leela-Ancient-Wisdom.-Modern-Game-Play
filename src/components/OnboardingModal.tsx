@@ -82,10 +82,10 @@ export default function OnboardingModal({ open, onClose }: { open: boolean; onCl
           <p className="text-xs font-semibold uppercase tracking-wider text-muted flex-1 min-w-0">
             Step {step + 1} of {STEPS.length}
           </p>
-          <button onClick={readStep} aria-label="Read this step aloud" className="btn-ghost p-1.5 flex-shrink-0">
+          <button onClick={readStep} aria-label="Read this step aloud" className="btn-ghost p-2 -m-0.5 flex-shrink-0">
             <Volume2 size={15} />
           </button>
-          <button onClick={finish} aria-label="Skip tour" className="btn-ghost p-1.5 flex-shrink-0">
+          <button onClick={finish} aria-label="Skip tour" className="btn-ghost p-2 -m-0.5 flex-shrink-0">
             <X size={16} />
           </button>
         </div>

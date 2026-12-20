@@ -222,7 +222,7 @@ export default function AuthScreen() {
                   type="button"
                   onClick={() => speak(error, language)}
                   aria-label="Read message aloud"
-                  className="btn-ghost p-1 flex-shrink-0"
+                  className="btn-ghost p-2 -m-1 flex-shrink-0"
                 >
                   <Volume2 size={15} />
                 </button>

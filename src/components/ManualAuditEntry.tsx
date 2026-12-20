@@ -158,7 +158,7 @@ export default function ManualAuditEntry() {
             type="button"
             onClick={readBanner}
             aria-label="Read status aloud"
-            className="btn-ghost p-1 flex-shrink-0"
+            className="btn-ghost p-2 -m-1 flex-shrink-0"
           >
             <Volume2 size={13} />
           </button>
