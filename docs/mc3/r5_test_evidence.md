@@ -30,7 +30,18 @@ All evidence below was captured with `npm run typecheck` (zero errors), `npx vit
 
 ## Current vitest totals
 
-- 4 test files, 18 tests, all passing (`cardToGames`, `i18nCoverage`, `sampleData`, `r5LayoutGuards`).
+- 5 test files, 37 tests, all passing (`cardToGames`, `i18nCoverage`, `sampleData`, `r5LayoutGuards`, `r2r3r4Evidence`).
+
+## R2/R3/R4 evidence suite (`src/test/r2r3r4Evidence.test.ts`, 19 tests)
+
+- **R2:** repeatable 50-item batch audit on a synthetic heritage fixture — total/accepted/rejected sum, rejection rate in [0,1], CSV has 51 lines, two runs byte-identical; 2-rater summary (automated grounding check vs a simulated second rater) with per-rater acceptance counts; ungrounded answers/citations rejected outright.
+- **R3:** 12-learner synthetic cohort (`Synthetic <Name>`, labeled "no PII" in the JSON export) with raw pre/post scores; per-learner gain verified (4→9 = +5); cohort averages computed; weak-topic averages rank lowest first; teacher-approval gate — pending/rejected cards never reach learners, approved ones do.
+- **Elo:** difficulty bands verified (1200 → medium, <1050 → easy, ≥1350 → hard). The 3-right/3-wrong streak step policy lives in `recordEloAnswer` (supabase-backed; thresholds documented in `eloEngine.ts`).
+- **R4:** offline demo sessions persist valid roles for all three roles; learner/teacher 403s on out-of-role gates; content_admin passes; sliding-window 429s after 5 attempts with per-action key isolation; log redaction masks password/token/api_key and key-shaped strings; payload stripping removes access/id tokens; the audit entry shape carries no credential-bearing fields.
+
+## R5 banner sweep (this round)
+
+- `R2Lab` error banner (400/429) now uses `t('r2Banner400')` / `t('r2Banner429')` keys (en/te/hi), has `role="alert"`, and a TTS read-aloud button — the last non-frozen status banner without i18n/TTS.
 
 ## Known limitations
 
