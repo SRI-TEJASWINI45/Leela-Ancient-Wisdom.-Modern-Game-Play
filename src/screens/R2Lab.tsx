@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react';
 import { runBatchAudit, isGeminiConfigured, type BatchAudit } from '@/engine/r2FactChecker';
 import { guardedRunBatchAudit } from '@/security/actionGuards';
 import { fallbackCards } from '@/engine/contentCards';
+import { useLanguage } from '@/context/LanguageContext';
+import { speak } from '@/lib/speech';
 import {
   ArrowLeft,
   FlaskConical,
@@ -12,6 +14,7 @@ import {
   Loader2,
   FileText,
   Sparkles,
+  Volume2,
 } from 'lucide-react';
 
 interface R2LabProps {
@@ -27,6 +30,7 @@ type RunState =
 const REVIEWER_TARGET = 0.9;
 
 export default function R2Lab({ onBack }: R2LabProps) {
+  const { language, t } = useLanguage();
   const [sourceText, setSourceText] = useState(fallbackCards[0].source_text || '');
   const [run, setRun] = useState<RunState>({ status: 'idle' });
   const [reviewerAccuracy, setReviewerAccuracy] = useState('');
@@ -42,7 +46,7 @@ export default function R2Lab({ onBack }: R2LabProps) {
     if (run.status === 'running') return;
     const guard = guardedRunBatchAudit(sourceText);
     if (!guard.allowed) {
-      setRun({ status: 'error', message: `${guard.status} — ${guard.error === 'Too Many Requests' ? 'Too many audits in a row. Wait a minute and try again.' : 'Source text must be non-empty and under 20,000 characters.'}` });
+      setRun({ status: 'error', message: `${guard.status} — ${guard.error === 'Too Many Requests' ? t('r2Banner429') : t('r2Banner400')}` });
       return;
     }
     setRun({ status: 'running' });
@@ -140,10 +144,18 @@ export default function R2Lab({ onBack }: R2LabProps) {
       </div>
 
       {run.status === 'error' && (
-        <div className="surface p-4 mb-4" style={{ border: `1px solid ${run.message.startsWith('400') || run.message.startsWith('429') ? 'var(--color-warning, #e8b04d)' : 'var(--color-error)'}` }}>
-          <p className="text-sm font-semibold" style={{ color: run.message.startsWith('400') || run.message.startsWith('429') ? 'var(--color-warning, #e8b04d)' : 'var(--color-error)' }}>
+        <div role="alert" className="surface p-4 mb-4 flex items-start gap-2" style={{ border: `1px solid ${run.message.startsWith('400') || run.message.startsWith('429') ? 'var(--color-warning, #e8b04d)' : 'var(--color-error)'}` }}>
+          <p className="text-sm font-semibold break-words min-w-0 flex-1" style={{ color: run.message.startsWith('400') || run.message.startsWith('429') ? 'var(--color-warning, #e8b04d)' : 'var(--color-error)' }}>
             {run.message}
           </p>
+          <button
+            type="button"
+            onClick={() => speak(run.message, language)}
+            aria-label="Read status aloud"
+            className="btn-ghost p-2 -m-1 flex-shrink-0"
+          >
+            <Volume2 size={15} />
+          </button>
         </div>
       )}
 
