@@ -80,6 +80,43 @@ npm run perf:check      # measures real build/chunk timings, logs them (no fake 
 
 Measured coverage (statements): **5.21% overall** — logic-heavy engine/security modules are the tested surface (`cardToGames.ts` 94.59%, `i18n.ts` 100%); UI screens are not covered because tests run in a node environment without DOM rendering. See `docs/mc3/r5_test_evidence.md`.
 
+
+---
+
+## 🔒 Security: Role-Based Login & Audit Trail (R4)
+
+* **Three Roles:** Sign-up / sign-in offers three roles — **Learner**, **Teacher**, **Content Admin** — validated against the exact role enum, with email/password checks and a sliding-window rate limit (`429` banner on abuse).
+* **Metadata & Secrets:** The selected role is stored via Supabase Auth user metadata (passwords are hashed by Supabase Auth; secrets live only in `.env`).
+* **Append-Only Audit Log:** Every sign-in/sign-up writes an `auth_login` / `auth_signup` event (`user`, `role`, `target`, `timestamp`) to the append-only audit log; Content Admins can also add manual entries via the **R4 Security panel** on the Profile screen — user, role, and timestamp are set automatically and cannot be spoofed.
+* **Strict Access Control:** Audit log viewing is restricted to **Content Admin** (`403` for other roles), enforced in the UI, in code, and at the database level.
+* **Documentation & Tests:** See `docs/mc2/r4_auth_notes.md` for the full control→implementation table and test coverage (`src/test/r4AuthAudit.test.ts`).
+
+---
+
+## 📁 Key Folders
+
+* `src/` — Application source code (UI, components, game logic)
+* `public/` — Static assets
+* `db/` & `supabase/migrations/` — Database schema and migrations
+* `(i18n)/`, `i18nhi.json`, `i18nte.json` — English, Hindi, and Telugu translations
+* `sample_data/` — Sample JSON content
+* `docs/` & `ARCHITECTURE.md` — Project documentation and architecture
+
+---
+
+## 👥 Contributors
+
+1. **SRI TEJASWINI** — [@SRI-TEJASWINI45](https://github.com/SRI-TEJASWINI45)
+2. **Venkata Madhuri** — [@VenkataMadhuri-pv](https://github.com/VenkataMadhuri-pv)
+3. **Shaik.Shama** — [@shama29sk-art](https://github.com/shama29sk-art)
+4. **Lahari Devi** — [@laharidevi](https://github.com/laharidevi)
+
+---
+
+## 📄 License
+
+Proprietary terms — see [`LICENSE`](./LICENSE) and [`Rights_Reserved_README.md`](./Rights_Reserved_README.md).
+
 ### Architecture at a Glance
 
 See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the one-page diagram reference: screens under `src/screens/`, shared engines under `src/engine/` (card-to-games, R2 fact-check, R3 assessments, Elo), security layer under `src/security/` (RBAC, guards, audit log, redaction), and the i18n/TTS layer under `src/lib/` (`i18n.ts`, `speech.ts`).
