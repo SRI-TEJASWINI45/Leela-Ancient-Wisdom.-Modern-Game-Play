@@ -12,7 +12,7 @@ const RATE = { limit: 5, windowMs: 60_000 };
 // from the session/clock at insert time — the client cannot type or spoof them.
 // Writes go through recordAudit (INSERT only), so the append-only rule holds.
 export default function ManualAuditEntry() {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [action, setAction] = useState('');
   const [target, setTarget] = useState('');
   const [notes, setNotes] = useState('');
@@ -33,7 +33,7 @@ export default function ManualAuditEntry() {
     setBanner(null);
 
     if (!guard.allowed) {
-      setBanner({ text: '403 Forbidden — only Content Admin can record manual audit entries.', ok: false });
+      setBanner({ text: t('audit403'), ok: false });
       return;
     }
 
@@ -41,23 +41,23 @@ export default function ManualAuditEntry() {
     if (!rl.allowed) {
       setBanner({
         text: rl.status === 429
-          ? '429 Too Many Requests — wait a minute before adding another entry.'
-          : `${rl.status ?? 400} — ${rl.error ?? 'Invalid input'}`,
+          ? t('audit429')
+          : t('auditInvalid'),
         ok: false,
       });
       return;
     }
 
     if (!validateNonEmptyString(action, 100)) {
-      setBanner({ text: 'Invalid input — Action is required (max 100 characters).', ok: false });
+      setBanner({ text: t('auditInvalid'), ok: false });
       return;
     }
     if (!validateNonEmptyString(target, 200)) {
-      setBanner({ text: 'Invalid input — Target is required (max 200 characters).', ok: false });
+      setBanner({ text: t('auditInvalid'), ok: false });
       return;
     }
     if (!validateOptionalString(notes, 500)) {
-      setBanner({ text: 'Invalid input — Notes are too long (max 500 characters).', ok: false });
+      setBanner({ text: t('auditInvalid'), ok: false });
       return;
     }
 
@@ -70,7 +70,7 @@ export default function ManualAuditEntry() {
         target: target.trim(),
         detail: notes.trim(),
       });
-      setBanner({ text: 'Audit entry recorded (append-only).', ok: true });
+      setBanner({ text: t('entryRecorded'), ok: true });
       setAction('');
       setTarget('');
       setNotes('');
@@ -88,7 +88,7 @@ export default function ManualAuditEntry() {
         style={{ background: 'rgba(232, 93, 93, 0.12)', border: '1px solid #e85d5d' }}
       >
         <p className="text-xs font-semibold" style={{ color: '#e85d5d' }}>
-          403 Forbidden — the manual audit log is restricted to Content Admin.
+          {t('audit403')}
         </p>
       </div>
     );
@@ -97,12 +97,12 @@ export default function ManualAuditEntry() {
   return (
     <form onSubmit={handleSubmit} className="mt-3 surface-alt rounded-xl p-3 space-y-2">
       <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
-        <ClipboardPlus size={13} className="flex-shrink-0" /> Manual Audit Log Entry
+        <ClipboardPlus size={13} className="flex-shrink-0" /> {t('manualAuditTitle')}
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div className="min-w-0">
-          <label htmlFor="ma-action" className="block text-[11px] text-muted mb-1">Action *</label>
+          <label htmlFor="ma-action" className="block text-[11px] text-muted mb-1">{t('actionLabel')} *</label>
           <input
             id="ma-action"
             value={action}
@@ -113,7 +113,7 @@ export default function ManualAuditEntry() {
           />
         </div>
         <div className="min-w-0">
-          <label htmlFor="ma-target" className="block text-[11px] text-muted mb-1">Target *</label>
+          <label htmlFor="ma-target" className="block text-[11px] text-muted mb-1">{t('targetLabel')} *</label>
           <input
             id="ma-target"
             value={target}
@@ -126,7 +126,7 @@ export default function ManualAuditEntry() {
       </div>
 
       <div className="min-w-0">
-        <label htmlFor="ma-notes" className="block text-[11px] text-muted mb-1">Notes (optional)</label>
+        <label htmlFor="ma-notes" className="block text-[11px] text-muted mb-1">{t('notesLabel')}</label>
         <input
           id="ma-notes"
           value={notes}
@@ -166,7 +166,7 @@ export default function ManualAuditEntry() {
       )}
 
       <button type="submit" disabled={loading} className="btn-primary w-full justify-center text-xs disabled:opacity-50">
-        <ClipboardPlus size={13} /> Record Entry
+        <ClipboardPlus size={13} /> {t('recordEntry')}
       </button>
     </form>
   );

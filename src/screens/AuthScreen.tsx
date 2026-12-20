@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { Sparkles, Mail, Lock, User, AlertCircle, Loader2, GraduationCap, ShieldCheck, BookOpen } from 'lucide-react';
+import { Sparkles, Mail, Lock, User, AlertCircle, Loader2, GraduationCap, ShieldCheck, BookOpen, Volume2 } from 'lucide-react';
 import { checkRateLimit, validateEnum } from '@/security/guards';
 import { ROLES, demoLogin, type Role } from '@/security/rbac';
 import { recordAudit } from '@/security/auditLog';
+import { useLanguage } from '@/context/LanguageContext';
+import { speak } from '@/lib/speech';
 
-const ROLE_OPTIONS: Array<{ value: Role; label: string; icon: typeof GraduationCap }> = [
-  { value: 'learner', label: 'Learner', icon: GraduationCap },
-  { value: 'teacher', label: 'Teacher', icon: BookOpen },
-  { value: 'content_admin', label: 'Content Admin', icon: ShieldCheck },
+const ROLE_OPTIONS: Array<{ value: Role; labelKey: 'roleLearner' | 'roleTeacher' | 'roleContentAdmin'; icon: typeof GraduationCap }> = [
+  { value: 'learner', labelKey: 'roleLearner', icon: GraduationCap },
+  { value: 'teacher', labelKey: 'roleTeacher', icon: BookOpen },
+  { value: 'content_admin', labelKey: 'roleContentAdmin', icon: ShieldCheck },
 ];
 
 export default function AuthScreen() {
   const { signIn, signUp } = useAuth();
+  const { language, t } = useLanguage();
   const [mode, setMode] = useState<'signin' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,24 +33,24 @@ export default function AuthScreen() {
     if (!rl.allowed) {
       setError(
         rl.status === 429
-          ? 'Too many attempts. Please wait a minute and try again.'
+          ? t('tooManyAttempts')
           : rl.error || 'Invalid input',
       );
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Please enter a valid email address.');
+      setError(t('invalidEmail'));
       return;
     }
 
     if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+      setError(t('invalidPassword'));
       return;
     }
 
     if (!validateEnum(role, ROLES)) {
-      setError('Please choose a valid role.');
+      setError(t('invalidRole'));
       return;
     }
 
@@ -111,7 +114,7 @@ export default function AuthScreen() {
                   : { color: 'var(--color-text-muted)' }
               }
             >
-              Create Account
+              {t('createAccount')}
             </button>
             <button
               onClick={() => setMode('signin')}
@@ -122,14 +125,14 @@ export default function AuthScreen() {
                   : { color: 'var(--color-text-muted)' }
               }
             >
-              Sign In
+              {t('signIn')}
             </button>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'signup' && (
                 <div>
-                  <label htmlFor="auth-display-name" className="block text-sm font-medium mb-1.5 text-muted">Display Name</label>
+                  <label htmlFor="auth-display-name" className="block text-sm font-medium mb-1.5 text-muted">{t('displayNameLabel')}</label>
                   <div className="relative">
                     <User size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                     <input
@@ -145,7 +148,7 @@ export default function AuthScreen() {
             )}
 
             <div>
-              <label htmlFor="auth-email" className="block text-sm font-medium mb-1.5 text-muted">Email</label>
+              <label htmlFor="auth-email" className="block text-sm font-medium mb-1.5 text-muted">{t('emailLabel')}</label>
               <div className="relative">
                 <Mail size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                 <input
@@ -162,7 +165,7 @@ export default function AuthScreen() {
             </div>
 
             <div>
-              <label htmlFor="auth-password" className="block text-sm font-medium mb-1.5 text-muted">Password</label>
+              <label htmlFor="auth-password" className="block text-sm font-medium mb-1.5 text-muted">{t('passwordLabel')}</label>
               <div className="relative">
                 <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                 <input
@@ -181,9 +184,9 @@ export default function AuthScreen() {
 
             {/* Role selector */}
             <div role="radiogroup" aria-label="Choose your role">
-              <span className="block text-sm font-medium mb-1.5 text-muted">I am joining as</span>
+              <span className="block text-sm font-medium mb-1.5 text-muted">{t('joiningAs')}</span>
               <div className="grid grid-cols-3 gap-1.5">
-                {ROLE_OPTIONS.map(({ value, label, icon: Icon }) => {
+                {ROLE_OPTIONS.map(({ value, labelKey, icon: Icon }) => {
                   const selected = role === value;
                   return (
                     <button
@@ -200,7 +203,7 @@ export default function AuthScreen() {
                       }}
                     >
                       <Icon size={15} className="flex-shrink-0" />
-                      <span className="w-full text-center leading-tight truncate">{label}</span>
+                      <span className="w-full text-center leading-tight truncate">{t(labelKey)}</span>
                     </button>
                   );
                 })}
@@ -208,10 +211,21 @@ export default function AuthScreen() {
             </div>
 
             {error && (
-              <div className="flex items-start gap-2 p-3 rounded-lg text-sm animate-fade-in"
-                style={{ background: 'var(--color-accent-soft)', color: 'var(--color-error)' }}>
+              <div
+                role="alert"
+                className="flex items-start gap-2 p-3 rounded-lg text-sm animate-fade-in"
+                style={{ background: 'var(--color-accent-soft)', color: 'var(--color-error)' }}
+              >
                 <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
-                <span>{error}</span>
+                <span className="min-w-0 flex-1">{error}</span>
+                <button
+                  type="button"
+                  onClick={() => speak(error, language)}
+                  aria-label="Read message aloud"
+                  className="btn-ghost p-1 flex-shrink-0"
+                >
+                  <Volume2 size={15} />
+                </button>
               </div>
             )}
 
@@ -219,10 +233,10 @@ export default function AuthScreen() {
               {loading ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
-                  {mode === 'signup' ? 'Creating account...' : 'Signing in...'}
+                  {mode === 'signup' ? t('creatingAccount') : t('signingIn')}
                 </>
               ) : (
-                mode === 'signup' ? 'Begin Your Journey' : 'Enter Leela'
+                mode === 'signup' ? t('beginJourney') : t('enterLeela')
               )}
             </button>
           </form>

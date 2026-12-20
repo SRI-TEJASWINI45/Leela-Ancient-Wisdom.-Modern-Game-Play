@@ -6,6 +6,7 @@ import { demoLogin, getLocalSession, type Role } from '@/security/rbac';
 import { simulateRateLimited, isGeminiEnvConfigured, stripSensitiveFields, redactForLog } from '@/security/redaction';
 import { checkRateLimit } from '@/security/guards';
 import ManualAuditEntry from '@/components/ManualAuditEntry';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface R4SecurityPanelProps {
   onOpenAdmin: () => void;
@@ -14,10 +15,17 @@ interface R4SecurityPanelProps {
 // Compact R4 security panel: demonstrates the 429 rate-limit guard and the
 // role-switcher live, plus shows redaction checks passing.
 export default function R4SecurityPanel({ onOpenAdmin }: R4SecurityPanelProps) {
+  const { t } = useLanguage();
   const [session, setSession] = useState(getLocalSession());
   const role: Role = session?.role ?? 'learner';
   const [banner, setBanner] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
+
+  const roleLabels: Record<Role, string> = {
+    learner: t('roleLearner'),
+    teacher: t('roleTeacher'),
+    content_admin: t('roleContentAdmin'),
+  };
 
   const handleSimulate429 = () => {
     const real = checkRateLimit('r4-demo-429', 1, 60_000);
@@ -50,20 +58,18 @@ export default function R4SecurityPanel({ onOpenAdmin }: R4SecurityPanelProps) {
     <div className="surface p-6 mb-6 ornament-border animate-fade-in-up">
       <div className="flex items-center gap-2 mb-1">
         <ShieldCheck size={18} style={{ color: 'var(--color-primary)' }} />
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">R4 Security</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">{t('r4SecurityTitle')}</h2>
         <span className="ml-auto px-2 py-0.5 rounded-full text-[9px] font-bold uppercase"
           style={{ background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-primary)' }}>
           RBAC · Rate limit · Redaction
         </span>
       </div>
-      <p className="text-[11px] text-muted mb-3">
-        Role-gated approvals, sliding-window rate limits, and secret redaction — try them live.
-      </p>
+      <p className="text-[11px] text-muted mb-3">{t('r4SecurityDesc')}</p>
 
       {/* Role switcher */}
       <div className="flex items-center gap-2 mb-3 flex-wrap">
         <UserCog size={14} className="flex-shrink-0" style={{ color: 'var(--color-primary)' }} />
-        <span className="text-[11px] text-muted flex-shrink-0">Acting as</span>
+        <span className="text-[11px] text-muted flex-shrink-0">{t('actingAs')}</span>
         {(['learner', 'teacher', 'content_admin'] as Role[]).map((r) => (
           <button
             key={r}
@@ -75,7 +81,7 @@ export default function R4SecurityPanel({ onOpenAdmin }: R4SecurityPanelProps) {
                 : { background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }
             }
           >
-            {r === 'learner' ? 'Learner' : r === 'teacher' ? 'Teacher' : 'Content Admin'}
+            {roleLabels[r]}
           </button>
         ))}
       </div>
@@ -86,7 +92,7 @@ export default function R4SecurityPanel({ onOpenAdmin }: R4SecurityPanelProps) {
         className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold mb-3"
         style={{ background: 'var(--color-surface-alt)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
       >
-        <Gauge size={14} /> Simulate 429 Rate Limit
+        <Gauge size={14} /> {t('simulate429')}
       </button>
 
       {banner && (
