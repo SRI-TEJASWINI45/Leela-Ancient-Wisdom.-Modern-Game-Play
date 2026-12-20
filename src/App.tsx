@@ -21,8 +21,6 @@ import BibleModule from '@/screens/BibleModule';
 import DiscoverScreen from '@/screens/DiscoverScreen';
 import LevelUpNotification from '@/components/LevelUpNotification';
 import { Suspense, lazy } from 'react';
-import { WifiOff } from 'lucide-react';
-import { getLocalSession, demoLogout } from '@/security/rbac';
 import type { ThemeName } from '@/lib/supabase';
 import type { Language } from '@/lib/i18n';
 
@@ -32,7 +30,7 @@ const R3AdminScreen = lazy(() => import('@/screens/R3AdminScreen'));
 const SourcePreview = lazy(() => import('@/screens/SourcePreview'));
 const CustomCardStudio = lazy(() => import('@/screens/CustomCardStudio'));
 
-export type Page = 'games' | 'auth' | 'mitra' | 'subjects' | 'profile' | 'leaderboard' | 'leagues' | 'combat-arena' | 'mahabharat' | 'quran' | 'bible' | 'discover' | 'r1-hub' | 'r2-lab' | 'r3-gain' | 'source-preview' | 'studio-custom-card';
+export type Page = 'games' | 'mitra' | 'subjects' | 'profile' | 'leaderboard' | 'leagues' | 'combat-arena' | 'mahabharat' | 'quran' | 'bible' | 'discover' | 'r1-hub' | 'r2-lab' | 'r3-gain' | 'source-preview' | 'studio-custom-card';
 
 function AppContent() {
   const { session, profile, loading } = useAuth();
@@ -74,17 +72,13 @@ function AppContent() {
     );
   }
 
-  // Not signed in — but an offline demo session (chosen on the auth screen)
-  // enters the app without a real backend session.
+  // Not signed in
   if (!session) {
-    if (showLanding) {
-      return <LandingPage onGetStarted={() => setShowLanding(false)} />;
-    }
-    const demo = getLocalSession();
-    if (demo && page !== 'auth') {
-      return <DemoAppShell name={demo.actor} onSignOut={() => { demoLogout(); setPage('auth'); }} onPage={setPage} page={page} />;
-    }
-    return <AuthScreen />;
+    return showLanding ? (
+      <LandingPage onGetStarted={() => setShowLanding(false)} />
+    ) : (
+      <AuthScreen />
+    );
   }
 
   // Profile fetch in progress
@@ -242,69 +236,5 @@ export default function App() {
         </LanguageProvider>
       </AuthProvider>
     </ThemeProvider>
-  );
-}
-
-// Offline demo shell: full app chrome without a real backend session. Reuses
-// the same screens; profile-dependent features fall back to demo defaults.
-function DemoAppShell({ name, page, onPage, onSignOut }: {
-  name: string;
-  page: Page;
-  onPage: (p: Page) => void;
-  onSignOut: () => void;
-}) {
-  return (
-    <div className="min-h-screen">
-      <div
-        className="px-4 py-1.5 flex items-center gap-2 text-[11px] font-semibold"
-        style={{ background: 'var(--color-surface-alt)', borderBottom: '1px solid var(--color-border)', color: 'var(--color-text-muted)' }}
-      >
-        <WifiOff size={12} className="flex-shrink-0" />
-        <span className="min-w-0 truncate">Offline Demo Mode — {name} (no backend connection; progress not saved)</span>
-        <button onClick={onSignOut} className="ml-auto flex-shrink-0 underline" style={{ color: 'var(--color-primary)' }}>
-          Exit Demo
-        </button>
-      </div>
-      <NavBar current={page} onNavigate={onPage} />
-      {page === 'games' && <GameLibrary onPlay={() => {}} onNavigate={onPage} />}
-      {page === 'mitra' && <MitraChat onComplete={() => onPage('games')} onSkip={() => onPage('games')} />}
-      {page === 'subjects' && <Subjects onNavigate={onPage} />}
-      {page === 'leaderboard' && <Leaderboard onBack={() => onPage('games')} onNavigate={onPage} />}
-      {page === 'leagues' && <Leagues onBack={() => onPage('games')} onNavigate={onPage} />}
-      {page === 'combat-arena' && <CombatArena onBack={() => onPage('games')} />}
-      {page === 'mahabharat' && <MahabharatModule onBack={() => onPage('games')} />}
-      {page === 'quran' && <QuranModule onBack={() => onPage('games')} />}
-      {page === 'bible' && <BibleModule onBack={() => onPage('games')} />}
-      {page === 'profile' && <ProfileScreen onNavigate={onPage} />}
-      {page === 'discover' && <DiscoverScreen onBack={() => onPage('games')} onNavigate={onPage} />}
-      {page === 'r2-lab' && (
-        <Suspense fallback={<Spinner />}>
-          <R2Lab onBack={() => onPage('games')} />
-        </Suspense>
-      )}
-      {page === 'r3-gain' && (
-        <Suspense fallback={<Spinner />}>
-          <R3AdminScreen onBack={() => onPage('games')} />
-        </Suspense>
-      )}
-      {page === 'source-preview' && (
-        <Suspense fallback={<Spinner />}>
-          <SourcePreview onBack={() => onPage('games')} />
-        </Suspense>
-      )}
-      {page === 'studio-custom-card' && (
-        <Suspense fallback={<Spinner />}>
-          <CustomCardStudio onBack={() => onPage('games')} />
-        </Suspense>
-      )}
-    </div>
-  );
-}
-
-function Spinner() {
-  return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center">
-      <div className="w-12 h-12 rounded-full animate-spin" style={{ borderTop: '2px solid var(--color-primary)' }} />
-    </div>
   );
 }

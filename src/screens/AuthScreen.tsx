@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { Sparkles, Mail, Lock, User, AlertCircle, Loader2, GraduationCap, ShieldCheck, BookOpen, WifiOff, Volume2 } from 'lucide-react';
+import { Sparkles, Mail, Lock, User, AlertCircle, Loader2, GraduationCap, ShieldCheck, BookOpen } from 'lucide-react';
 import { checkRateLimit, validateEnum } from '@/security/guards';
 import { ROLES, demoLogin, type Role } from '@/security/rbac';
 import { recordAudit } from '@/security/auditLog';
-import { useLanguage } from '@/context/LanguageContext';
-import { speak } from '@/lib/speech';
 
 const ROLE_OPTIONS: Array<{ value: Role; label: string; icon: typeof GraduationCap }> = [
   { value: 'learner', label: 'Learner', icon: GraduationCap },
@@ -13,17 +11,8 @@ const ROLE_OPTIONS: Array<{ value: Role; label: string; icon: typeof GraduationC
   { value: 'content_admin', label: 'Content Admin', icon: ShieldCheck },
 ];
 
-const AUTH_TIMEOUT_MS = 10_000;
-
-// True for network/CORS/timeout failures — the cases where an offline demo
-// fallback makes sense. Auth errors (wrong password, user exists) stay errors.
-function isNetworkFailure(message: string): boolean {
-  return /failed to fetch|networkerror|fetch failed|timed??out|timeout|aborted|unreachable|err_name_not_resolved|err_connection/i.test(message);
-}
-
 export default function AuthScreen() {
   const { signIn, signUp } = useAuth();
-  const { language } = useLanguage();
   const [mode, setMode] = useState<'signin' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,7 +20,6 @@ export default function AuthScreen() {
   const [role, setRole] = useState<Role>('learner');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [offlineBlocked, setOfflineBlocked] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,14 +59,7 @@ export default function AuthScreen() {
         : await signIn(email.trim(), password);
 
     if (result.error) {
-      if (isNetworkFailure(result.error)) {
-        // Connection problem — offer the offline demo fallback, never dump
-        // raw fetch/token errors into the UI or console.
-        setOfflineBlocked(true);
-        setError('Could not reach the sign-in service. Check your connection — or continue in Offline Demo Mode below.');
-      } else {
-        setError(result.error);
-      }
+      setError(result.error);
     } else {
       // Persist the chosen role into the local session mirror (user metadata is
       // set server-side at signup); then log the critical auth event.
@@ -91,22 +72,6 @@ export default function AuthScreen() {
       });
     }
     setLoading(false);
-  };
-
-  // Offline demo: enter the app with the selected role, no backend required.
-  const handleOfflineDemo = async () => {
-    const actor = displayName.trim() || email.trim() || 'Demo User';
-    demoLogin(actor, role);
-    await recordAudit({
-      user: actor,
-      role,
-      action: 'auth_offline_demo',
-      target: email.trim() || actor,
-    });
-    // Signing in locally: AuthProvider sees no session, so the app still shows
-    // this screen. Force-entry via the demo session is handled by re-render —
-    // navigate by reloading into the app shell with the local session.
-    window.location.reload();
   };
 
   return (
@@ -243,38 +208,11 @@ export default function AuthScreen() {
             </div>
 
             {error && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 p-3 rounded-lg text-sm animate-fade-in"
-                style={{ background: 'var(--color-accent-soft)', color: 'var(--color-error)' }}
-              >
+              <div className="flex items-start gap-2 p-3 rounded-lg text-sm animate-fade-in"
+                style={{ background: 'var(--color-accent-soft)', color: 'var(--color-error)' }}>
                 <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
-                <span className="min-w-0 flex-1">{error}</span>
-                <button
-                  type="button"
-                  onClick={() => speak(error, language)}
-                  aria-label="Read message aloud"
-                  className="btn-ghost p-1 flex-shrink-0"
-                >
-                  <Volume2 size={15} />
-                </button>
+                <span>{error}</span>
               </div>
-            )}
-
-            {offlineBlocked && (
-              <button
-                type="button"
-                onClick={handleOfflineDemo}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold"
-                style={{
-                  background: 'var(--color-surface-alt)',
-                  border: '1.5px dashed var(--color-primary)',
-                  color: 'var(--color-primary)',
-                }}
-              >
-                <WifiOff size={16} className="flex-shrink-0" />
-                Continue in Offline Demo Mode ({ROLE_OPTIONS.find((r) => r.value === role)?.label})
-              </button>
             )}
 
             <button type="submit" disabled={loading} className="btn-primary w-full justify-center">
